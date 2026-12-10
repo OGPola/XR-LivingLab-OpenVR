@@ -12,7 +12,8 @@
 
 Uruchom F5 w Vizardzie. Nie wymaga modeli, tekstur ani bibliotek zewnętrznych.
 ENTER: start sesji; SPACJA: „zauważyłem rozproszenie” (kotwica rozbłyska);
-P: pauza; R: nowa sesja; H: napisy; strzałki: rozglądanie;
+P: pauza; R: nowa sesja; H: napisy;
+klik w okno + ruch myszą (prawy przycisk/TAB oddaje kursor), strzałki lub WASD: rozglądanie;
 HOME: przywróć widok; ESC: wyjście.
 
 Desktop lub OpenXR PC VR wybierany przy starcie.
@@ -114,6 +115,7 @@ STREAM_LENGTH = 34.0
 EYE_HEIGHT = 1.55
 ANCHOR_POSITION = [-2.5, 0, 3.2]  # obraz-kotwica na lewym brzegu
 GLOW_SECONDS = 3.0                # jak długo kotwica rozbłyska po SPACJI
+MOUSE_SENSITIVITY = 0.15          # stopnie na piksel ruchu myszy
 
 # Ciepła, wyciszona paleta „malarska” (RGB 0–1).
 PALETTE = [
@@ -125,6 +127,7 @@ PALETTE = [
 class HardwareRig(object):
     def __init__(self):
         self.yaw, self.pitch = 0.0, 12.0
+        self.mouse_captured = False
         self.display = start_display()
         self.mode = self.display[0]
         self.home()
@@ -138,12 +141,45 @@ class HardwareRig(object):
     def update(self, dt):
         if self.mode != 'DESKTOP':
             return
-        self.yaw += 32 * dt * (int(viz.key.isDown(viz.KEY_RIGHT)) -
-                               int(viz.key.isDown(viz.KEY_LEFT)))
-        self.pitch += 25 * dt * (int(viz.key.isDown(viz.KEY_DOWN)) -
-                                 int(viz.key.isDown(viz.KEY_UP)))
-        self.yaw = max(-75, min(75, self.yaw))
-        self.pitch = max(-25, min(65, self.pitch))
+        # Klawiatura: strzałki albo WASD.
+        right = viz.key.isDown(viz.KEY_RIGHT) or viz.key.isDown('d')
+        left = viz.key.isDown(viz.KEY_LEFT) or viz.key.isDown('a')
+        down = viz.key.isDown(viz.KEY_DOWN) or viz.key.isDown('s')
+        up = viz.key.isDown(viz.KEY_UP) or viz.key.isDown('w')
+        self.yaw += 45 * dt * (int(right) - int(left))
+        self.pitch += 35 * dt * (int(down) - int(up))
+        self.apply()
+
+    # Mysz jak w grach: klik w okno chowa kursor i obraca kamerę,
+    # prawy przycisk albo TAB oddaje kursor.
+    def capture_mouse(self):
+        if self.mode == 'DESKTOP' and not self.mouse_captured:
+            self.mouse_captured = True
+            viz.mouse.setVisible(viz.OFF)
+            viz.mouse.setTrap(viz.ON)
+
+    def release_mouse(self):
+        if self.mouse_captured:
+            self.mouse_captured = False
+            viz.mouse.setTrap(viz.OFF)
+            viz.mouse.setVisible(viz.ON)
+
+    def toggle_mouse(self):
+        if self.mouse_captured:
+            self.release_mouse()
+        else:
+            self.capture_mouse()
+
+    def on_mouse_move(self, e):
+        if self.mode != 'DESKTOP' or not self.mouse_captured:
+            return
+        self.yaw += e.dx * MOUSE_SENSITIVITY
+        self.pitch -= e.dy * MOUSE_SENSITIVITY
+        self.apply()
+
+    def apply(self):
+        self.yaw = (self.yaw + 180) % 360 - 180
+        self.pitch = max(-60, min(70, self.pitch))
         viz.MainView.setEuler([self.yaw, self.pitch, 0])
 
 
@@ -441,6 +477,10 @@ vizact.onkeydown('p', experience.pause)
 vizact.onkeydown('r', experience.reset)
 vizact.onkeydown('h', experience.toggle_text)
 vizact.onkeydown(viz.KEY_HOME, rig.home)
+vizact.onmousedown(viz.MOUSEBUTTON_LEFT, rig.capture_mouse)
+vizact.onmousedown(viz.MOUSEBUTTON_RIGHT, rig.release_mouse)
+vizact.onkeydown(viz.KEY_TAB, rig.toggle_mouse)
+viz.callback(viz.MOUSE_MOVE_EVENT, rig.on_mouse_move)
 
 
 def update():

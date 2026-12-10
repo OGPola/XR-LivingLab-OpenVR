@@ -50,7 +50,7 @@ The full sequence will be prepared in session 3.
 | P | B | Pause and resume |
 | R | — | Reset session |
 | H | — | Toggle text |
-| Arrows, HOME | Head tracking | Look around, reset view |
+| Click the window, then move the mouse (right button or TAB releases the cursor); arrows or WASD; HOME | Head tracking | Look around, reset view |
 | ESC | — | Exit |
 
 ## Installation, Vizard version and dependencies

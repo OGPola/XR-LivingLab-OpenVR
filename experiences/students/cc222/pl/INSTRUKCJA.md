@@ -50,7 +50,7 @@ Pełna, dopracowana sekwencja zostanie przygotowana na zajęciach 3.
 | P | B | Pauza i wznowienie |
 | R | — | Reset sesji |
 | H | — | Przełączenie napisów |
-| Strzałki, HOME | Śledzenie głowy | Rozglądanie, przywrócenie widoku |
+| Klik w okno, potem ruch myszą (prawy przycisk lub TAB oddaje kursor); strzałki lub WASD; HOME | Śledzenie głowy | Rozglądanie, przywrócenie widoku |
 | ESC | — | Wyjście |
 
 ## Instalacja, wersja Vizarda i zależności
