@@ -120,6 +120,9 @@ STREAM_WIDTH = 3.8
 STREAM_LENGTH = 34.0
 EYE_HEIGHT = 1.55
 WALK_SPEED = 1.2                  # m/s, spokojne tempo spaceru (ZMIANA 1)
+TREES_PER_SIDE = 30               # ZMIANA 2: gęstszy las (było 15 drzew na brzeg)
+POLANA_X, POLANA_Z = -8.5, 12.0   # ZMIANA 2: środek polany (lewy brzeg strumienia)
+POLANA_R = 5.0                    # ZMIANA 2: promień polany w metrach
 
 
 class HardwareRig(object):
@@ -229,10 +232,13 @@ class StreamScene(object):
             box([0,-.045,-1.5+i*.23], [2.1,.09,.21],
                 (.42+(i%3)*.018,.33+(i%3)*.013,.23))
         for side in [-1,1]:
-            for i in range(15):
+            for i in range(TREES_PER_SIDE):   # ZMIANA 2: było range(15)
                 x = side*rng.uniform(3.3,14)
                 z = rng.uniform(3,34)
                 h = rng.uniform(3.4,6.5)
+                # ZMIANA 2: drzewo bliżej środka polany niż jej promień - pomijamy.
+                if math.hypot(x - POLANA_X, z - POLANA_Z) < POLANA_R:
+                    continue
                 box([x,h*.32,z], [.23,h*.64,.23], (.32,.29,.22))
                 for layer in range(3):
                     crown([x,h*.32+layer*h*.16,z],
