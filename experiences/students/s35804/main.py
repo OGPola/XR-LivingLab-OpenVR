@@ -123,12 +123,15 @@ WALK_SPEED = 1.2                  # m/s, spokojne tempo spaceru (ZMIANA 1)
 TREES_PER_SIDE = 30               # ZMIANA 2: gęstszy las (było 15 drzew na brzeg)
 POLANA_X, POLANA_Z = -8.5, 12.0   # ZMIANA 2: środek polany (lewy brzeg strumienia)
 POLANA_R = 5.0                    # ZMIANA 2: promień polany w metrach
+START_X, START_Z = -5.5, 0.0      # ZMIANA 2c: start na lewym brzegu, przy strumieniu
+MIN_X, MAX_X = -13.0, -2.8        # ZMIANA 2c: granice chodzenia lewo-prawo
+MIN_Z, MAX_Z = -1.0, 30.0         # ZMIANA 2c: granice chodzenia tył-przód
 
 
 class HardwareRig(object):
     def __init__(self):
         self.yaw, self.pitch = 0.0, 16.0
-        self.pos = [0.0, 0.0]          # ZMIANA 1: pozycja gracza na ziemi [x, z]
+        self.pos = [START_X, START_Z]        # ZMIANA 1: pozycja gracza na ziemi [x, z]
         self.display = start_display()
         self.mode = self.display[0]
         self.home()
@@ -136,8 +139,8 @@ class HardwareRig(object):
     def home(self):
         if self.mode == 'DESKTOP':
             self.yaw, self.pitch = 0.0, 16.0
-            self.pos = [0.0, 0.0]      # ZMIANA 1: HOME wraca też na start
-            viz.MainView.setPosition([0, EYE_HEIGHT, 0])
+            self.pos = [START_X, START_Z]   # ZMIANA 2c: HOME wraca na nowy start
+            viz.MainView.setPosition([START_X, EYE_HEIGHT, START_Z])
             viz.MainView.setEuler([self.yaw, self.pitch, 0])
 
     def update(self, dt):
@@ -158,6 +161,9 @@ class HardwareRig(object):
             step = WALK_SPEED * dt         # ile metrów w tej klatce
             self.pos[0] += step * (forward * math.sin(rad) + side * math.cos(rad))
             self.pos[1] += step * (forward * math.cos(rad) - side * math.sin(rad))
+                        # ZMIANA 2c: nie pozwól wyjść poza prostokąt chodzenia.
+            self.pos[0] = max(MIN_X, min(MAX_X, self.pos[0]))
+            self.pos[1] = max(MIN_Z, min(MAX_Z, self.pos[1]))
             viz.MainView.setPosition([self.pos[0], EYE_HEIGHT, self.pos[1]])
 
 
