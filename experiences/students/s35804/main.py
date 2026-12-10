@@ -202,7 +202,19 @@ def crown(position, radius, height, color):
     node.setPosition(position)
     return node
 
-
+def disc(position, radius, color, segments=24):
+    # ZMIANA 2: płaskie koło (trawa na polanie), złożone z 24 trójkątów jak pizza.
+    triangles = []
+    for i in range(segments):
+        a, b = i * math.tau / segments, (i+1) * math.tau / segments
+        triangles.append(((0,0,0),
+                          (radius*math.cos(a),0,radius*math.sin(a)),
+                          (radius*math.cos(b),0,radius*math.sin(b))))
+    node = mesh(triangles, color)
+    node.setPosition(position)
+    return node
+    
+    
 def make_leaf(color):
     # Dwie lekko nachylone połowy dają wyraźny grzbiet liścia.
     outline = [(0,0,-.20),(-.10,0,-.09),(-.12,0,.035),
@@ -222,6 +234,8 @@ class StreamScene(object):
         rng = random.Random(SEED)
         viz.clearcolor(.69,.80,.81)
         box([0,-.31,14], [90,.3,90], (.29,.39,.29))
+                # ZMIANA 2: jaśniejsza trawa polany, 1 cm nad ziemią.
+        disc([POLANA_X,-.15,POLANA_Z], POLANA_R, (.40,.52,.31))
         w = STREAM_WIDTH * .5
         quad((-w,-.025,-2),(-w,-.025,STREAM_LENGTH),
              (w,-.025,STREAM_LENGTH),(w,-.025,-2),(.24,.46,.49))
