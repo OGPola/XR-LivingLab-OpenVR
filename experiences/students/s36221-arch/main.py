@@ -2,29 +2,34 @@
 # Copyright (c) 2026 s36221-arch
 # SPDX-License-Identifier: GPL-3.0-only
 # Project: Vaporwave Drive (working title / tytul roboczy)
-# Based on XR Living Lab template/main.py (modified 2026-12-09).
+# Based on XR Living Lab template/main.py (modified 2026-12-09, 2026-12-11).
 # Mesh helper pattern adapted from examples/leaves_on_stream (modified 2026-12-09).
 # OpenXR grip pose / analog input pattern after examples/art_portal (2026-12-09).
-"""Vaporwave Drive - retro arcade drive / retro jazda w stylu arcade.
+"""Vaporwave Drive - arcade arousal drive / jazda arcade na pobudzenie.
 
 WorldViz Vizard 8.3.1, Windows. Uruchom F5 i wybierz Desktop lub VR (OpenXR).
-Scena w calosci proceduralna: bez modeli, tekstur, dzwieku i plikow zewnetrznych.
+Scena proceduralna. Jedyne pliki zewnetrzne to wlasne dzwieki w assets/audio,
+wygenerowane skryptem tools/make_sounds.py.
 
-Gracz sam dodaje gazu, hamuje i kreci kierownica. Droga ma lagodne zakrety,
-ale punkt widzenia nigdy nie jest obracany ani przesuwany programowo:
-droga wygina sie przed autem i plynie w strone gracza, a niebo, slonce
-i miasto stoja w miejscu jako stabilne odniesienie (komfort w VR).
-Bez HUD-u: tylko tablica z wyjasnieniem na poczatku i komunikat na koncu.
+Auto jedzie samo ze stala predkoscia bazowa. Zebrany power-up (swiecacy
+krysztal) przyspiesza auto i podbija combo; ominiety - auto zwalnia, a combo
+spada do zera. Gracz skreca, zeby zbierac krysztaly, i moze hamowac.
+Droga ma lagodne zakrety, ale punkt widzenia nigdy nie jest obracany ani
+przesuwany programowo: droga wygina sie przed autem i plynie w strone gracza,
+a niebo, slonce i miasto stoja w miejscu jako stabilne odniesienie.
 
-Klawiatura: ENTER start | strzalka w gore gaz | strzalka w dol hamulec
-strzalki w bok kierownica | SPACJA marker TEST
-E koniec | R reset | H tablica | HOME widok/kalibracja | ESC wyjscie
+Klawiatura: ENTER start | strzalki w bok kierownica | strzalka w dol hamulec
+SPACJA marker TEST | E koniec | R reset | H tablica | HOME widok/kalibracja
+ESC wyjscie
 Quest: A start | B koniec | grip przy kierownicy: chwyt
-prawy spust gaz | lewy spust hamulec | galka: gora gaz, dol hamulec, bok skret
+lewy spust lub galka w dol hamulec | galka w bok skret
 
 Sprawdzone zrodla API (poza szablonem i przykladami):
 https://docs.worldviz.com/vizard/latest/openxr.htm  (CONTROLLER_SQUEEZE_VALUE,
-    getLeftHandGrip/getRightHandGrip, getInputState: bool/float/vec2)
+    getLeftHandGrip/getRightHandGrip, getInputState: bool/float/vec2,
+    <client>.setVibrationLeftHand/RightHand(duration, frequency, amplitude 0-1))
+https://docs.worldviz.com/vizard/latest/commands/viz/playSound.htm
+https://docs.worldviz.com/vizard/latest/commands/node3d/alpha.htm
 https://docs.worldviz.com/vizard/latest/commands/viz/vertexColor.htm
 https://docs.worldviz.com/vizard/latest/commands/viz/startLayer.htm
 https://docs.worldviz.com/vizard/latest/commands/viz/lineWidth.htm
@@ -121,6 +126,10 @@ class ControllerButtons:
 
 import vizshape
 import time
+import os
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+AUDIO_DIR = os.path.join(BASE_DIR, 'assets', 'audio')
 
 # Configuration / Konfiguracja
 MARKER_MODE = 'OFF'     # 'OFF', 'TTL', 'NDT'
@@ -129,16 +138,19 @@ TTL_PULSE_SECONDS = 0.2 # Pulse width / Szerokosc impulsu
 TTL_GAP_SECONDS = 0.05  # Zero interval / Przerwa w stanie 0
 SESSION_SECONDS = 300   # Never commit another value / Nie commitowac innej wartosci
 
-# Driving, player controlled / Jazda sterowana przez gracza
-MAX_SPEED = 20.0        # m/s (~72 km/h)
-ACCEL = 3.5             # m/s^2 at full throttle / pelny gaz
+# Speed from power-ups / Predkosc z power-upow
+BASE_SPEED = 12.0       # m/s (~43 km/h), constant cruise / stala predkosc bazowa
+BOOST_STEP = 2.5        # m/s per boost level / na poziom doladowania
+MAX_LEVEL = 8           # top speed 12 + 8 * 2.5 = 32 m/s (~115 km/h)
+MISS_LEVEL_DROP = 2     # levels lost per missed power-up / spadek za ominiecie
+SPEED_UP = 4.0          # m/s^2 towards a higher target / przyspieszanie
+SPEED_DOWN = 3.0        # m/s^2 towards a lower target / zwalnianie
 BRAKE = 7.0             # m/s^2 at full brake / pelny hamulec
-COAST_DRAG = 0.8        # m/s^2 without throttle / bez gazu
-END_BRAKE = 2.0         # m/s^2 automatic stop at the end / hamowanie na koncu
-OFFROAD_SPEED = 7.0     # m/s limit beside the road / poza droga
+END_BRAKE = 3.0         # m/s^2 automatic stop at the end / hamowanie na koncu
+OFFROAD_SPEED = 8.0     # m/s limit beside the road / poza droga
 OFFROAD_DRAG = 4.0      # m/s^2 smooth slow-down off the road
 STEER_LATERAL = 0.18    # sideways m/s per m/s of speed at full lock
-CENTRIFUGAL = 2.0       # outward drift in curves / znoszenie na zakretach
+CENTRIFUGAL = 0.8       # outward drift in curves / znoszenie na zakretach
 WHEEL_MAX_DEG = 120.0   # full lock / pelny skret kierownicy
 STEER_RATE = 2.5        # keys and stick: lock fractions per second
 STEER_RETURN = 2.0      # self-centering when released / powrot do srodka
@@ -158,6 +170,34 @@ CURVE_WAVE = 150.0
 TEXT_SECONDS = 8.0      # stays this long after START / tyle zostaje po starcie
 BOARD_MOVE_SECONDS = 2.5
 BOARD_DROP = 0.75       # hides behind the hood / chowa sie za maske
+
+# Session phases, s after START / Fazy sesji, s od startu
+POWERUPS_FROM = 8.0     # power-ups start, marker 11 / start power-upow
+CLOSING_AT = 280.0      # no new power-ups, back to cruise, marker 13
+
+# Power-ups and feedback / Power-upy i informacja zwrotna
+POWERUP_POOL = 8
+POWERUP_SPACING = 42.0  # m between power-ups / odstep miedzy krysztalami
+POWERUP_FIRST = 70.0    # m ahead of the car for the first one / pierwszy
+POWERUP_SPAWN = 200.0   # m: they appear near the horizon / pojawiaja sie daleko
+POWERUP_FADE = 45.0     # m of fade-in from the horizon colour
+POWERUP_LANES = (-3.75, -1.25, 1.25, 3.75)
+POWERUP_HEIGHT = 1.1
+POWERUP_SIZE = 0.45
+PICKUP_AHEAD = 2.6      # m: decided at the tip of the hood / rozstrzygniecie
+PICKUP_RADIUS = 1.35    # m sideways tolerance / tolerancja boczna
+EFFECT_POOL = 3
+EFFECT_SECONDS = 0.5    # local burst, no full-screen flash / bez blysku ekranu
+GATE_COUNT = 8
+GATE_SPACING = 32.0
+ENERGY_SECONDS = 2.0    # neon gates follow the boost over >= 2 s / plynnie
+COMBO_POS = (-0.52, 0.98, 0.68)
+COMBO_POP_SECONDS = 0.25
+COMBO_FADE_SECONDS = 0.8 # fade-out after a lost combo / wygaszanie po utracie
+VIBRATION_SECONDS = 0.07
+VIBRATION_BASE = 0.35   # amplitude 0..1, + VIBRATION_STEP per combo
+VIBRATION_STEP = 0.06
+SOUND_LEVELS = 8        # pickup_1.wav .. pickup_8.wav, rising pitch
 
 # Scene layout (m) / Uklad sceny
 ROAD_HALF = 5.0
@@ -204,14 +244,15 @@ BOARD = '#1A0422'
 TEXT = '#FCE6F6'
 
 WELCOME_TEXT = (u'VAPORWAVE DRIVE\n'
-                u'Jedź przed siebie we własnym tempie.\n'
-                u'Gaz: strzałka w górę / prawy spust.\n'
-                u'Hamulec: strzałka w dół / lewy spust / gałka w dół.\n'
+                u'Auto jedzie samo. Zbieraj świecące kryształy.\n'
+                u'Każdy kryształ przyspiesza auto i podbija combo.\n'
+                u'Ominięty kryształ – auto zwalnia, combo spada.\n'
                 u'Skręt: strzałki w bok albo chwyć kierownicę (grip).\n'
-                u'Dyskomfort? Zwolnij, zamknij oczy lub zdejmij gogle.\n'
+                u'Hamulec: strzałka w dół / lewy spust (zeruje combo).\n'
+                u'Dyskomfort? Hamuj, zamknij oczy lub zdejmij gogle.\n'
                 u'ENTER lub A – start')
 END_TEXT = (u'Koniec przejażdżki.\n'
-            u'Zauważ krzesło pod sobą i dźwięki w pokoju.\n'
+            u'Najlepsze combo: x%d\n'
             u'R – od nowa, ESC – wyjście.')
 
 display = start_display()
@@ -442,6 +483,7 @@ class VaporwaveWorld(object):
         self.profile = RoadProfile()
         self.s = 0.0
         self.car_u = 0.0
+        self.energy = 0.0
         viz.clip(0.1, 3000)
         viz.clearcolor(*rgb(SKY_TOP))
         self._build_sky()
@@ -451,9 +493,13 @@ class VaporwaveWorld(object):
         self.keep(colored_mesh(viz.TRIANGLES, self._ground_quad()))
         self._build_slots()
         self._build_palms()
+        self._build_gates()
         self._build_cockpit()
         self._build_wheel()
         self._build_board()
+        self._build_powerups()
+        self._build_effects()
+        self._build_combo()
         self._build_hands()
         self.reset()
 
@@ -480,7 +526,7 @@ class VaporwaveWorld(object):
         for node in self.static_nodes:
             node.setPosition(list(self.offset))
             node.setEuler([yaw, 0, 0])
-        self.update(0.0, self.s, self.car_u)
+        self.update(0.0, self.s, self.car_u, self.energy)
 
     def calibrate(self):
         """VR: put the seat where the player sits, facing where they look."""
@@ -789,6 +835,38 @@ class VaporwaveWorld(object):
                 palm['trunk'].color(mix(self.palm_hidden, trunk_color, fade))
                 palm['fronds'].color(mix(self.palm_hidden, frond_color, fade))
 
+    # ---- neon gates, glow with the boost / neonowe bramy swieca z doladowaniem ----
+    def _build_gates(self):
+        half, top = ROAD_HALF + .9, 5.6
+        tris = []
+        for side in (-1, 1):
+            tris.extend(box_triangles((side * half, top * .5, 0.0), (.24, top, .24)))
+        tris.extend(box_triangles((0.0, top, 0.0), (2 * half + .24, .24, .24)))
+        tris.extend(box_triangles((0.0, top - .55, 0.0), (2 * half - .6, .08, .08)))
+        self.gate_dim = mix(self.ground, rgb(NEON_DEEP), .3)
+        self.gate_neons = [rgb(NEON_MAGENTA), rgb(NEON_CYAN)]
+        self.gate_span = GATE_COUNT * GATE_SPACING
+        self.gate_far = -RECYCLE_BEHIND + self.gate_span
+        self.gates = []
+        for i in range(GATE_COUNT):
+            start = 24.0 + i * GATE_SPACING
+            self.gates.append(dict(node=mesh(tris, self.gate_dim), start=start, s=start,
+                                   neon=self.gate_neons[i % 2], color=None))
+
+    def _update_gates(self):
+        for gate in self.gates:
+            d = gate['s'] - self.s
+            while d < -RECYCLE_BEHIND:
+                gate['s'] += self.gate_span
+                d += self.gate_span
+            x, z, yaw = self.road_pose(d)
+            self.place(gate['node'], (x, 0, z), yaw)
+            lit = mix(self.gate_dim, gate['neon'], .15 + .85 * self.energy)
+            color = mix(self.palm_hidden, lit, smoothstep((self.gate_far - d) / PALM_FADE))
+            if color != gate['color']:
+                gate['color'] = color
+                gate['node'].color(color)
+
     # ---- cockpit (fixed) / kokpit (nieruchomy) ----
     def _build_cockpit(self):
         dark, hood = rgb(COCKPIT), rgb(HOOD)
@@ -897,6 +975,134 @@ class VaporwaveWorld(object):
         self.place(self.board_frame, (0, -drop, 0))
         self.place(self.text, (0, TEXT_Y - drop, BOARD_Z - .02))
 
+    # ---- power-ups: crystals with a halo / power-upy: krysztaly z aureola ----
+    def _build_powerups(self):
+        r = POWERUP_SIZE
+        top, bottom = (0.0, r, 0.0), (0.0, -r, 0.0)
+        ring = [(r * .62 * math.cos(k * math.pi / 2), 0.0, r * .62 * math.sin(k * math.pi / 2))
+                for k in range(4)]
+        core = []
+        for i in range(4):
+            a, b = ring[i], ring[(i + 1) % 4]
+            core.extend([(top, a, b), (bottom, b, a)])
+        points = [(r * 1.5 * math.cos(2 * math.pi * k / 16), r * 1.5 * math.sin(2 * math.pi * k / 16), 0.0)
+                  for k in range(17)]
+        halo = []
+        for p, q in zip(points, points[1:]):
+            halo.extend(beam_triangles(p, q, .05))
+        self.powerups = []
+        for i in range(POWERUP_POOL):
+            item = dict(core=mesh(core, rgb(NEON_CYAN)), halo=mesh(halo, rgb(NEON_MAGENTA)),
+                        active=False, s=0.0, u=0.0, fade=-1.0)
+            self.show_powerup(item, False)
+            self.powerups.append(item)
+
+    def show_powerup(self, item, shown):
+        item['core'].visible(shown)
+        item['halo'].visible(shown)
+
+    def place_powerup(self, item, pose, d, spin):
+        x, z, yaw = pose
+        y = POWERUP_HEIGHT + .12 * math.sin(math.radians(spin * 2.0))
+        self.place(item['core'], (x, y, z), yaw + spin)
+        self.place(item['halo'], (x, y, z), yaw)
+        # Crystals emerge from the horizon colour, no pop-in / bez wyskakiwania.
+        fade = smoothstep((POWERUP_SPAWN - d) / POWERUP_FADE)
+        if fade != item['fade']:
+            item['fade'] = fade
+            item['core'].color(mix(self.palm_hidden, rgb(NEON_CYAN), fade))
+            item['halo'].color(mix(self.palm_hidden, rgb(NEON_MAGENTA), fade))
+
+    def combo_color(self, combo):
+        tiers = [rgb(NEON_CYAN), rgb(NEON_MAGENTA), rgb(NEON_PINK), rgb(SUN_BANDS[0])]
+        return tiers[min(len(tiers) - 1, max(combo - 1, 0) // 4)]
+
+    # ---- pickup burst: local, short, no screen flash / lokalny efekt zebrania ----
+    def _build_effects(self):
+        points = [(math.cos(2 * math.pi * k / 24), math.sin(2 * math.pi * k / 24), 0.0) for k in range(25)]
+        ring = []
+        for p, q in zip(points, points[1:]):
+            ring.extend(beam_triangles(p, q, .05))
+        shards = []
+        for k in range(10):
+            a = 2 * math.pi * k / 10
+            shards.extend(box_triangles((math.cos(a) * .8, math.sin(a) * .8, 0.0), (.1, .1, .1)))
+        self.effects = []
+        for i in range(EFFECT_POOL):
+            effect = dict(ring=mesh(ring, rgb(NEON_CYAN)), shards=mesh(shards, rgb(NEON_PINK)),
+                          age=None, pos=(0.0, 0.0, 0.0))
+            self._hide_effect(effect)
+            self.effects.append(effect)
+        self.effect_next = 0
+
+    def _hide_effect(self, effect):
+        effect['age'] = None
+        effect['ring'].visible(False)
+        effect['shards'].visible(False)
+
+    def burst(self, pos, combo):
+        effect = self.effects[self.effect_next]
+        self.effect_next = (self.effect_next + 1) % EFFECT_POOL
+        effect['age'] = 0.0
+        effect['pos'] = pos
+        effect['ring'].color(self.combo_color(combo))
+        effect['shards'].color(mix(self.combo_color(combo), (1.0, 1.0, 1.0), .35))
+        effect['ring'].visible(True)
+        effect['shards'].visible(True)
+        self._update_effects(0.0)
+
+    def _update_effects(self, dt):
+        for effect in self.effects:
+            if effect['age'] is None:
+                continue
+            effect['age'] += dt
+            t = effect['age'] / EFFECT_SECONDS
+            if t >= 1.0:
+                self._hide_effect(effect)
+                continue
+            grow = .35 + .85 * (1.0 - (1.0 - t) ** 3)
+            fade = 1.0 - smoothstep(t)
+            for key, extra, spin in (('ring', 1.0, 0.0), ('shards', 1.25, 160.0 * t)):
+                node = effect[key]
+                self.place(node, effect['pos'], 0.0, 0.0, spin)
+                node.setScale([grow * extra] * 3)
+                node.alpha(fade)
+
+    # ---- combo counter on the dashboard / licznik combo na desce ----
+    def _build_combo(self):
+        self.combo_text = viz.addText3D('')
+        self.combo_text.alignment(viz.ALIGN_CENTER_CENTER)
+        self.combo_text.disable(viz.LIGHTING)
+        self.combo_text.visible(False)
+        self.combo_value = 0
+        self.combo_shown = 0
+        self.combo_pop = 1.0
+        self.combo_fade = 0.0
+
+    def set_combo(self, combo):
+        if combo > self.combo_value:
+            self.combo_pop = 0.0
+        if combo > 0:
+            self.combo_text.message(u'COMBO x%d' % combo)
+            self.combo_shown = combo
+        self.combo_value = combo
+
+    def _update_combo(self, dt):
+        self.combo_pop = min(1.0, self.combo_pop + dt / COMBO_POP_SECONDS)
+        goal = 1.0 if self.combo_value > 0 else 0.0
+        step = dt / (COMBO_POP_SECONDS if goal > self.combo_fade else COMBO_FADE_SECONDS)
+        self.combo_fade += clamp(goal - self.combo_fade, -step, step)
+        visible = self.combo_fade > .01
+        self.combo_text.visible(visible)
+        if not visible:
+            return
+        scale = .065 * (1.0 + .45 * (1.0 - smoothstep(self.combo_pop)))
+        self.combo_text.setScale([scale, scale, scale])
+        self.combo_text.color(*self.combo_color(self.combo_shown))
+        self.combo_text.alpha(self.combo_fade)
+        # Turned towards the driver's eyes / zwrocony w strone oczu kierowcy.
+        self.place(self.combo_text, COMBO_POS, -32.0, 12.0)
+
     # ---- hand markers in VR / znaczniki dloni w VR ----
     def _build_hands(self):
         self.hand_nodes = []
@@ -920,17 +1126,26 @@ class VaporwaveWorld(object):
     # ---- state / stan ----
     def reset(self):
         """Exact initial state / dokladny stan poczatkowy."""
-        self.s, self.car_u = 0.0, 0.0
+        self.s, self.car_u, self.energy = 0.0, 0.0, 0.0
         for palm in self.palms:
             palm['s'] = palm['start']
             palm['fade'] = -1.0
-        self.update(0.0, 0.0, 0.0)
+        for gate in self.gates:
+            gate['s'] = gate['start']
+            gate['color'] = None
+        for effect in self.effects:
+            self._hide_effect(effect)
+        self.combo_value, self.combo_shown, self.combo_pop, self.combo_fade = 0, 0, 1.0, 0.0
+        self.update(0.0, 0.0, 0.0, 0.0)
 
-    def update(self, dt, s, car_u):
-        self.s, self.car_u = s, car_u
+    def update(self, dt, s, car_u, energy=0.0):
+        self.s, self.car_u, self.energy = s, car_u, energy
         self.profile.update(s)
         self._update_slots()
         self._update_palms()
+        self._update_gates()
+        self._update_effects(dt)
+        self._update_combo(dt)
         self._update_board(dt)
 
 
@@ -938,11 +1153,12 @@ class XRControls(object):
     """Analog Quest inputs: triggers, thumbsticks, squeeze and grip poses.
     Analogowe wejscia Quest: spusty, galki, grip i pozycje dloni."""
 
-    NEUTRAL = dict(gas=0.0, brake=0.0, stick_x=0.0, hands=[None, None])
+    NEUTRAL = dict(brake=0.0, stick_x=0.0, hands=[None, None])
 
     def __init__(self, display):
         self.mode, self.xr, self.client = display[0], display[1], display[2]
         self.warned = False
+        self.vibration_warned = False
 
     def _deadzone(self, value):
         return 0.0 if abs(value) < STICK_DEADZONE else value
@@ -975,10 +1191,120 @@ class XRControls(object):
                 self.warned = True
             return self.NEUTRAL
         (lx, ly), (rx, ry) = [(self._deadzone(x), self._deadzone(y)) for x, y in sticks]
-        gas = max(triggers[1], ry, ly, 0.0)
         brake = max(triggers[0], -ry, -ly, 0.0)
-        return dict(gas=clamp(gas, 0.0, 1.0), brake=clamp(brake, 0.0, 1.0),
+        return dict(brake=clamp(brake, 0.0, 1.0),
                     stick_x=clamp(rx if rx else lx, -1.0, 1.0), hands=hands)
+
+    def vibrate(self, hands, amplitude, duration):
+        """Short haptic tick on the chosen controllers [left, right].
+        Krotkie tykniecie wibracji na wybranych kontrolerach."""
+        if self.mode != 'VR':
+            return
+        amplitude = clamp(amplitude, 0.0, 1.0)
+        try:
+            if hands[0]:
+                self.client.setVibrationLeftHand(duration=duration, amplitude=amplitude)
+            if hands[1]:
+                self.client.setVibrationRightHand(duration=duration, amplitude=amplitude)
+        except Exception as exc:
+            if not self.vibration_warned:
+                print('Vibration unavailable / Wibracja niedostepna:', exc)
+                self.vibration_warned = True
+
+
+class Sounds(object):
+    """Own synthesized sounds from assets/audio (tools/make_sounds.py).
+    Wlasne syntezowane dzwieki; brak pliku nie przerywa doswiadczenia."""
+
+    def __init__(self):
+        self.files = {}
+        self.ok = True
+        names = ['pickup_%d' % i for i in range(1, SOUND_LEVELS + 1)] + ['combo_lost']
+        for name in names:
+            path = os.path.join(AUDIO_DIR, name + '.wav')
+            if not os.path.isfile(path):
+                print('Missing sound / Brak dzwieku:', path)
+                continue
+            self.files[name] = path
+            try:
+                viz.playSound(path, viz.SOUND_PRELOAD)
+            except Exception as exc:
+                print('Sound unavailable / Dzwiek niedostepny:', exc)
+                self.ok = False
+                break
+
+    def play(self, name):
+        path = self.files.get(name)
+        if path is None or not self.ok:
+            return
+        try:
+            viz.playSound(path)
+        except Exception as exc:
+            print('Sound error / Blad dzwieku:', exc)
+            self.ok = False
+
+
+class PowerUpTrack(object):
+    """Power-ups along the road from a fixed seed: the same track for everyone.
+    Power-upy wzdluz drogi ze stalego ziarna: ta sama trasa dla kazdego."""
+
+    def __init__(self, world):
+        self.world = world
+        self.reset()
+
+    def reset(self):
+        self.rng = random.Random(SEED + 7)
+        self.spawning = False
+        self.next_s = 0.0
+        self.lane = 1
+        self.spin = 0.0
+        self.clear()
+
+    def clear(self):
+        for item in self.world.powerups:
+            item['active'] = False
+            self.world.show_powerup(item, False)
+
+    def start(self, s):
+        self.spawning = True
+        self.next_s = s + POWERUP_FIRST
+
+    def stop(self):
+        self.spawning = False
+
+    def _next_lane(self):
+        # Mostly neighbour lanes, sometimes a longer reach / zwykle sasiedni pas.
+        step = self.rng.choice((-1, -1, 0, 1, 1, 2, -2))
+        self.lane = int(clamp(self.lane + step, 0, len(POWERUP_LANES) - 1))
+        return POWERUP_LANES[self.lane]
+
+    def update(self, dt, s, car_u):
+        """Move crystals, spawn new ones; return [('pickup', pos) | ('miss', None)]."""
+        world = self.world
+        events = []
+        while self.spawning and self.next_s <= s + POWERUP_SPAWN:
+            free = next((p for p in world.powerups if not p['active']), None)
+            if free is None:
+                break
+            free.update(active=True, s=self.next_s, u=self._next_lane(), fade=-1.0)
+            world.show_powerup(free, True)
+            self.next_s += POWERUP_SPACING
+        self.spin = (self.spin + 140.0 * dt) % 360.0
+        for item in world.powerups:
+            if not item['active']:
+                continue
+            d = item['s'] - s
+            pose = world.road_pose(d, item['u'])
+            if d <= PICKUP_AHEAD:
+                item['active'] = False
+                world.show_powerup(item, False)
+                if abs(car_u - item['u']) < PICKUP_RADIUS:
+                    events.append(('pickup', (pose[0], POWERUP_HEIGHT, max(pose[1], PICKUP_AHEAD + .4))))
+                else:
+                    events.append(('miss', None))
+                continue
+            world.place_powerup(item, pose, d, self.spin)
+        return events
 
 
 class SteeringWheel(object):
@@ -1029,14 +1355,22 @@ class SteeringWheel(object):
 
 
 class Experience(object):
-    """WELCOME -> RUNNING -> DONE. Free driving / swobodna jazda."""
+    """WELCOME -> RUNNING -> DONE. Arcade drive: power-ups, speed and combo.
+    Fazy w RUNNING: tablica (0-8 s), power-upy (od 8 s), wyhamowanie (od 280 s)."""
 
-    def __init__(self, world, controls):
+    def __init__(self, world, controls, track, sounds):
         self.world = world
         self.controls = controls
+        self.track = track
+        self.sounds = sounds
         self.wheel = SteeringWheel(world)
+        self.emit = None        # set to marker() by the BIOPAC footer / ustawia stopka
         self.frames = 0
         self.reset()
+
+    def _marker(self, code, name):
+        if self.emit is not None:
+            self.emit(code, name)
 
     def reset(self):
         self.state = 'WELCOME'
@@ -1044,8 +1378,18 @@ class Experience(object):
         self.speed = 0.0
         self.s = 0.0
         self.car_u = 0.0
+        self.level = 0
+        self.combo = 0
+        self.best_combo = 0
+        self.energy = 0.0
+        self.game_on = False
+        self.closing = False
+        self.braking = False
+        self.grabbed = [False, False]
         self.world.reset()
+        self.track.reset()
         self.wheel.reset()
+        self.world.set_combo(0)
         self.world.set_board(WELCOME_TEXT, True, instant=True)
         self.world.calibrate()
 
@@ -1063,46 +1407,104 @@ class Experience(object):
     def finish(self):
         if self.state == 'RUNNING':
             self.state = 'DONE'
-            self.world.set_board(END_TEXT, True)
+            self.track.stop()
+            self.track.clear()
+            self.world.set_combo(0)
+            self.world.set_board(END_TEXT % self.best_combo, True)
 
     def toggle_board(self):
         self.world.toggle_board()
+
+    def _lose_combo(self):
+        if self.combo > 0:
+            self._marker(22, 'COMBO_LOST')
+            self.sounds.play('combo_lost')
+        self.combo = 0
+        self.world.set_combo(0)
+
+    def _pickup(self, pos):
+        self.combo += 1
+        self.best_combo = max(self.best_combo, self.combo)
+        if not self.closing:
+            self.level = min(MAX_LEVEL, self.level + 1)
+        self._marker(21, 'POWERUP')
+        self.sounds.play('pickup_%d' % min(self.combo, SOUND_LEVELS))
+        hands = self.grabbed if any(self.grabbed) else [True, True]
+        self.controls.vibrate(hands, VIBRATION_BASE + VIBRATION_STEP * (min(self.combo, 11) - 1),
+                              VIBRATION_SECONDS)
+        self.world.burst(pos, self.combo)
+        self.world.set_combo(self.combo)
+
+    def _miss(self):
+        self.level = max(0, self.level - MISS_LEVEL_DROP)
+        self._lose_combo()
 
     def update(self, dt):
         self.frames += 1
         if not self.world.calibrated and self.frames % 30 == 0:
             self.recalibrate()
         key = viz.key.isDown
-        gas = 1.0 if key(viz.KEY_UP) else 0.0
         brake = 1.0 if key(viz.KEY_DOWN) else 0.0
         steer_key = float(int(key(viz.KEY_RIGHT)) - int(key(viz.KEY_LEFT)))
         vr = self.controls.read()
-        steer, grabbed = self.wheel.update(dt, steer_key if steer_key else vr['stick_x'], vr['hands'])
-        self.world.update_hands(vr['hands'], grabbed)
+        steer, self.grabbed = self.wheel.update(dt, steer_key if steer_key else vr['stick_x'], vr['hands'])
+        self.world.update_hands(vr['hands'], self.grabbed)
+        target, slow_rate = 0.0, BRAKE
         if self.state == 'RUNNING':
             self.elapsed += dt
-            gas, brake = max(gas, vr['gas']), max(brake, vr['brake'])
             if self.elapsed >= TEXT_SECONDS:
                 self.world.set_board(None, False)
-            accel = gas * ACCEL - brake * BRAKE - (COAST_DRAG if gas < .05 else 0.0)
+            if not self.game_on and self.elapsed >= POWERUPS_FROM:
+                self.game_on = True
+                self.track.start(self.s)
+                self._marker(11, 'GAME_START')
+            if not self.closing and self.elapsed >= CLOSING_AT:
+                self.closing = True
+                self.track.stop()
+                self.level = 0
+                self._marker(13, 'CLOSING_START')
+            target = BASE_SPEED + self.level * BOOST_STEP
+            slow_rate = SPEED_DOWN
+            brake = max(brake, vr['brake'])
+            braking = brake > .05
+            if braking:
+                # Safety brake: always available, costs the combo / hamulec zeruje combo.
+                target *= 1.0 - brake
+                slow_rate = max(SPEED_DOWN, BRAKE * brake)
+                if not self.braking:
+                    self.level = 0
+                    self._lose_combo()
+            self.braking = braking
         elif self.state == 'DONE':
-            accel = -END_BRAKE
-        else:
-            accel = -BRAKE
-        self.speed = clamp(self.speed + accel * dt, 0.0, MAX_SPEED)
-        if abs(self.car_u) > ROAD_HALF - .6 and self.speed > OFFROAD_SPEED:
+            slow_rate = END_BRAKE
+        if abs(self.car_u) > ROAD_HALF - .6:
             # Smooth slow-down beside the road, no shaking / lagodnie, bez wstrzasow.
-            self.speed = max(OFFROAD_SPEED, self.speed - OFFROAD_DRAG * dt)
+            target = min(target, OFFROAD_SPEED)
+            slow_rate = max(slow_rate, OFFROAD_DRAG)
+        if self.speed < target:
+            self.speed = min(target, self.speed + SPEED_UP * dt)
+        else:
+            self.speed = max(target, self.speed - slow_rate * dt)
         lateral = (self.speed * steer * STEER_LATERAL -
                    self.speed * self.speed * curvature(self.s) * CENTRIFUGAL)
         self.car_u = clamp(self.car_u + lateral * dt, -LATERAL_LIMIT, LATERAL_LIMIT)
         self.s += self.speed * dt
-        self.world.update(dt, self.s, self.car_u)
+        for event, pos in self.track.update(dt, self.s, self.car_u):
+            if event == 'pickup':
+                self._pickup(pos)
+            else:
+                self._miss()
+        goal = self.level / float(MAX_LEVEL)
+        step = dt / ENERGY_SECONDS
+        self.energy += clamp(goal - self.energy, -step, step)
+        self.world.update(dt, self.s, self.car_u, self.energy)
 
 
 world = VaporwaveWorld(display)
 controls = XRControls(display)
-experience = Experience(world, controls)
+sounds = Sounds()
+track = PowerUpTrack(world)
+experience = Experience(world, controls, track, sounds)
 home()
 # ----------------------------------
 
@@ -1205,6 +1607,10 @@ def marker_shutdown():
         except Exception as exc:
             marker_error(exc)
 
+# Vaporwave Drive game events: 11 GAME_START, 13 CLOSING_START, 21 POWERUP, 22 COMBO_LOST.
+# Zdarzenia gry wysylane tym samym marker().
+experience.emit = marker
+
 started = None
 
 def start():
@@ -1285,4 +1691,4 @@ vizact.onkeydown(viz.KEY_ESCAPE, request_exit)
 viz.callback(viz.EXIT_EVENT,on_exit)
 vizact.onupdate(0,update)
 print('Vaporwave Drive | ' + mode)
-print('ENTER/A: START | UP/DOWN: gas/brake | LEFT/RIGHT: steer | SPACE: TEST | E/B: END | R: RESET | H: board | HOME: view | ESC: exit')
+print('ENTER/A: START | LEFT/RIGHT: steer | DOWN: brake | SPACE: TEST | E/B: END | R: RESET | H: board | HOME: view | ESC: exit')
