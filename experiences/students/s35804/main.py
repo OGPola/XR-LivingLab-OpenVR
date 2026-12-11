@@ -1,4 +1,9 @@
 # -*- coding: utf-8 -*-
+# Copyright (c) 2026 Jakub Bar
+# SPDX-License-Identifier: GPL-3.0-only
+# Project: Leśna galeria
+# Na podstawie przykładu „Liście na strumieniu – alfa 0.1” (XR Living Lab, IP PAN).
+# Zmodyfikowano 2026-12-11: chodzenie WASD, polana, granice chodzenia, start na brzegu.
 """Liście na strumieniu — alfa 0.1 / WorldViz Vizard 8 / Windows.
 
 Uruchom F5 w Vizardzie. Nie wymaga modeli, tekstur ani bibliotek zewnętrznych.
