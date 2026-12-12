@@ -1,6 +1,5 @@
-[Wzór angielski](https://github.com/gpVRLABippas/XR-LivingLab-OpenVR/blob/main/docs/en/experience_readme_template.md)
 
-# Tytuł doświadczenia
+# Muzyka na zywo
 ## Autorstwo i cytowanie
 - Autorzy (imię i nazwisko, pseudonim lub oznaczenie respektujące anonimowość):
 - Rok powstania:
