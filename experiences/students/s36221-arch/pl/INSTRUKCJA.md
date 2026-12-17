@@ -26,7 +26,7 @@ Autorzy zachowują prawa autorskie do własnego wkładu. Zobacz [zasady współp
 
 **Mechanizm:** pętla nagrody z natychmiastową informacją zwrotną, zbudowana z elementów znanych z gier arcade.
 1. **Stały ruch i jedno zadanie.** Auto jedzie samo z prędkością bazową ok. 43 km/h. Uczestnik nie dodaje gazu, tylko kieruje i wyłapuje kryształy pojawiające się co ok. 42 m na jednym z czterech pasów.
-2. **Natychmiastowa nagroda.** Zebranie kryształu daje w tej samej chwili kilka sygnałów: krótki dźwięk, którego wysokość rośnie z długością serii, pierścień i odłamki wokół kryształu, wibrację kontrolera (silniejszą przy dłuższej serii) oraz licznik „COMBO xN” w rogu deski rozdzielczej. Do tego auto przyspiesza o 2,5 m/s, aż do ok. 115 km/h po ośmiu kryształach z rzędu.
+2. **Natychmiastowa nagroda.** Zebranie kryształu daje w tej samej chwili kilka sygnałów: dźwięk, którego wysokość rośnie z długością serii, rozbłysk kryształu z rozchodzącymi się pierścieniami, iskry, napis z długością serii, wibrację kontrolera (silniejszą przy dłuższej serii) oraz podskakujący licznik „COMBO xN” w rogu deski rozdzielczej. Część iskier wpada do licznika, więc widać, skąd biorą się punkty. Co piąty kryształ w serii daje większą nagrodę: akord, więcej iskier i napis „SUPER!”, „MEGA!” lub „ULTRA!”. Do tego auto przyspiesza o 2,5 m/s, aż do ok. 115 km/h po ośmiu kryształach z rzędu.
 3. **Eskalacja.** Każdy kolejny kryształ podnosi prędkość, ton dźwięku i jasność neonowych bram nad drogą. Wyższa prędkość oznacza mniej czasu na reakcję, więc zadanie samo staje się trudniejsze.
 4. **Ryzyko utraty.** Ominięcie kryształu zeruje combo (cichy opadający dźwięk) i obniża prędkość o dwa poziomy. Hamowanie też zeruje combo. Uczestnik ma więc coś do stracenia, co podtrzymuje uwagę.
 
@@ -46,7 +46,8 @@ Podstawy: zdarzenia nagradzające w grach wideo wywołują fazowe reakcje fizjol
 Scena łączy estetykę vaporwave z formą retro gry arcade. Wszystko powstaje proceduralnie w kodzie: neonowa siatka podłoża, czteropasmowa droga z zakrętami, słońce w poziome pasy, siatkowe góry, sylwetka miasta, fioletowe palmy i gwiaździste niebo.
 
 Sztuka jest tu materiałem nagrody, a nie tylko tłem:
-- **Kryształy** mają barwy palety vaporwave: cyjanowy rdzeń i magentową aureolę. Wyłaniają się z koloru horyzontu, więc nie wyskakują nagle.
+- **Kryształy** mają barwy palety vaporwave: cyjanowy rdzeń i magentową aureolę. Wyłaniają się z koloru horyzontu, więc nie wyskakują nagle. Z bliska kryształ lekko wychyla się w stronę auta. To tylko efekt wizualny: o zebraniu decyduje pas, na którym kryształ leży.
+- **Iskry i pierścienie** po zebraniu mają te same barwy neonów, a ich światło sumuje się z obrazem jak prawdziwa poświata.
 - **Neonowe bramy** nad drogą świecą tym mocniej, im wyższe doładowanie. Przy pustym combo są przygaszone, przy pełnym jarzą się magentą i cyjanem. Zmiana jasności trwa co najmniej 2 s.
 - **Licznik combo** zmienia kolor wraz z serią, przechodząc przez barwy sceny: cyjan, magenta, róż i brzoskwinia słońca.
 - **Słońce, niebo i miasto** stoją w miejscu, nawet gdy droga skręca, i są stałym punktem odniesienia.
@@ -130,19 +131,21 @@ Ograniczenia:
   - VR: NIE TESTOWANO (planowane: Meta Quest 2 przez Link)
   - BIOPAC: NIE TESTOWANO (`MARKER_MODE = 'OFF'`)
   - Pełne 300 s: NIE TESTOWANO (wymaga licencji pełnej lub Lite)
-- Kontrola automatyczna bez Vizarda (11.12.2026), ZALICZONO:
+- Kontrola automatyczna bez Vizarda (17.12.2026), ZALICZONO:
   - kompilacja interpreterem z Vizarda 8 (Python 3.13) i składnia zgodna z Pythonem 3.8;
   - symulacja całej sesji na atrapach modułów `viz` i `openxr`, sprawdzone:
     - prędkość bazowa, przyspieszanie przy zbieraniu (do 32 m/s), zwalnianie przy ominięciu, hamulec zerujący combo, spowolnienie poza drogą;
-    - licznik combo, dźwięki w kolejności wysokości, markery 1, 2, 4, 5, 11, 13, 21 i 22 we właściwych chwilach;
+    - licznik combo, dźwięki w kolejności wysokości, akord co piąty kryształ, markery 1, 2, 4, 5, 11, 13, 21 i 22 we właściwych chwilach;
     - faza wyciszenia, koniec po 300 s z najlepszym combo na tablicy, brak markerów po END;
-    - reset do stanu początkowego i ta sama trasa kryształów po resecie;
+    - reset do stanu początkowego (także efektów zebrania) i ta sama trasa kryształów po resecie;
+    - jasność efektu zebrania i licznika przy 60, 72 i 90 klatkach na sekundę: najwyżej jedno rozjaśnienie na sekundę w każdym z nich;
     - w VR: chwyt kierownicy jedną dłonią, wibracja tylko w dłoni na kierownicy i rosnąca z combo, hamulec spustem, A i B.
 
   Ta kontrola nie zastępuje testu w Vizardzie ani w goglach.
 
 Do sprawdzenia w Vizardzie:
 - czy `viz.playSound` odtwarza nakładające się dźwięki bez przerywania (dokumentacja tego nie opisuje);
+- czy efekt zebrania jest wyraźny, ale nie zasłania drogi i nie razi w goglach;
 - czy wibracja jest wyczuwalna, ale nie przeszkadza;
 - czytelność polskich znaków na tablicy i licznika combo w goglach;
 - płynność klatek w VR;
@@ -160,7 +163,8 @@ Do sprawdzenia w Vizardzie:
   - stały kokpit jako rama odniesienia;
   - dopasowanie fotela tylko na postoju, nigdy w trakcie jazdy.
 - **Bodźce nagrody są krótkie, ale nie gwałtowne:**
-  - efekt zebrania to lokalny pierścień wokół kryształu, który trwa 0,5 s i płynnie zanika – bez rozbłysku całego obrazu i bez stroboskopu (najwyżej ok. 0,8 zebrania na sekundę);
+  - efekt zebrania jest lokalny: rozbłysk kryształu trwa ok. 0,2 s, pierścienie ok. 0,4 s, a iskry i napis płynnie gasną w niecałą sekundę. Nie ma rozbłysku całego obrazu ani stroboskopu (najwyżej ok. 0,8 zebrania na sekundę);
+  - poświata licznika rozjaśnia się łagodnie raz na kryształ, niezależnie od liczby wpadających iskier;
   - jasność bram zmienia się płynnie przez co najmniej 2 s;
   - dźwięki są krótkie i ciche (szczyt ok. 30% skali, dźwięk utraty combo jeszcze ciszej) i zawsze wynikają z działania uczestnika.
 

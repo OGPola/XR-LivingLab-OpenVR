@@ -26,7 +26,7 @@ Authors retain copyright in their own contribution. See the [collaboration and a
 
 **Mechanism:** a reward loop with immediate feedback, built from elements of arcade games.
 1. **Constant motion, one task.** The car drives by itself at a base speed of about 43 km/h. The participant does not accelerate; they only steer and catch crystals that appear about every 42 m in one of four lanes.
-2. **Immediate reward.** Each pickup gives several signals at once: a short sound whose pitch rises with the streak, a ring and shards around the crystal, a controller vibration (stronger for longer streaks) and a "COMBO xN" counter in the corner of the dashboard. The car also speeds up by 2.5 m/s, up to about 115 km/h after eight crystals in a row.
+2. **Immediate reward.** Each pickup gives several signals at once: a sound whose pitch rises with the streak, a flash of the crystal with expanding rings, sparks, a label with the streak length, a controller vibration (stronger for longer streaks) and a bouncing "COMBO xN" counter in the corner of the dashboard. Some of the sparks fly into the counter, so the participant sees where the points come from. Every fifth crystal in a row gives a bigger reward: a chord, more sparks and the word "SUPER!", "MEGA!" or "ULTRA!". The car also speeds up by 2.5 m/s, up to about 115 km/h after eight crystals in a row.
 3. **Escalation.** Each further crystal raises the speed, the pitch and the brightness of the neon gates over the road. Higher speed leaves less time to react, so the task gets harder by itself.
 4. **Risk of loss.** A missed crystal resets the combo (a quiet falling sound) and lowers the speed by two levels. Braking also resets the combo. The participant has something to lose, which keeps attention up.
 
@@ -46,7 +46,8 @@ Background: rewarding events in video games evoke phasic physiological responses
 The scene combines the vaporwave aesthetic with the form of a retro arcade game. Everything is generated in code: a neon ground grid, a four-lane road with curves, a striped sun, wireframe mountains, a city skyline, purple palms and a starry sky.
 
 Here the art is the material of the reward, not just a backdrop:
-- **Crystals** use the vaporwave palette: a cyan core and a magenta halo. They emerge from the horizon colour, so they never pop in.
+- **Crystals** use the vaporwave palette: a cyan core and a magenta halo. They emerge from the horizon colour, so they never pop in. Up close a crystal leans slightly towards the car. This is only a visual effect: the lane it lies in decides whether it is collected.
+- **Sparks and rings** after a pickup use the same neon colours, and their light adds to the image like a real glow.
 - **Neon gates** over the road glow brighter the higher the boost. With no combo they are dim; at full boost they blaze magenta and cyan. Brightness changes take at least 2 s.
 - **The combo counter** changes colour with the streak, moving through the scene's colours: cyan, magenta, pink and the peach of the sun.
 - **The sun, sky and city** stay still even when the road curves and serve as a stable reference.
@@ -130,19 +131,21 @@ Limitations:
   - VR: NOT TESTED (planned: Meta Quest 2 via Link)
   - BIOPAC: NOT TESTED (`MARKER_MODE = 'OFF'`)
   - Full 300 s: NOT TESTED (needs a full or Lite licence)
-- Automated check without Vizard (2026-12-11), PASSED:
+- Automated check without Vizard (2026-12-17), PASSED:
   - compiled with the Vizard 8 interpreter (Python 3.13); syntax compatible with Python 3.8;
   - simulation of a whole session on stub `viz` and `openxr` modules, checked:
     - base speed, speeding up on pickups (to 32 m/s), slowing down on misses, brake resetting the combo, slow-down off the road;
-    - combo counter, sounds in rising pitch order, markers 1, 2, 4, 5, 11, 13, 21 and 22 at the right moments;
+    - combo counter, sounds in rising pitch order, a chord on every fifth crystal, markers 1, 2, 4, 5, 11, 13, 21 and 22 at the right moments;
     - wind-down phase, end after 300 s with the best combo on the board, no markers after END;
-    - reset to the initial state and the same crystal track after reset;
+    - reset to the initial state (pickup effects included) and the same crystal track after reset;
+    - brightness of the pickup effect and of the counter at 60, 72 and 90 frames per second: at most one brightening per second in each;
     - in VR: one-hand wheel grab, vibration only in the hand on the wheel and rising with the combo, trigger brake, A and B.
 
   This check does not replace a test in Vizard or in the headset.
 
 To check in Vizard:
 - whether `viz.playSound` plays overlapping sounds without cutting them off (the documentation does not say);
+- whether the pickup effect is clear without covering the road or dazzling in the headset;
 - whether the vibration is noticeable but not disturbing;
 - legibility of Polish characters on the board and of the combo counter in the headset;
 - frame rate in VR;
@@ -160,7 +163,8 @@ To check in Vizard:
   - a fixed cockpit as a frame of reference;
   - seat alignment only when parked, never while driving.
 - **Reward stimuli are short but not abrupt:**
-  - the pickup effect is a local ring around the crystal that lasts 0.5 s and fades smoothly – no full-view flash and no strobe (at most about 0.8 pickups per second);
+  - the pickup effect is local: the crystal flash lasts about 0.2 s, the rings about 0.4 s, and the sparks and the label fade smoothly in under a second. There is no full-view flash and no strobe (at most about 0.8 pickups per second);
+  - the glow of the counter brightens gently once per crystal, however many sparks fly into it;
   - gate brightness changes smoothly over at least 2 s;
   - sounds are short and quiet (peak about 30% of full scale, the combo-lost sound even quieter) and always follow the participant's own action.
 

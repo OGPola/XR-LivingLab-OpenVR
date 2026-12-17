@@ -2,7 +2,7 @@
 # Copyright (c) 2026 s36221-arch
 # SPDX-License-Identifier: GPL-3.0-only
 # Project: Vaporwave Drive (working title / tytul roboczy)
-# Based on XR Living Lab template/main.py (modified 2026-12-09, 2026-12-11).
+# Based on XR Living Lab template/main.py (modified 2026-12-09 to 2026-12-17).
 # Mesh helper pattern adapted from examples/leaves_on_stream (modified 2026-12-09).
 # OpenXR grip pose / analog input pattern after examples/art_portal (2026-12-09).
 """Vaporwave Drive - arcade arousal drive / jazda arcade na pobudzenie.
@@ -30,6 +30,8 @@ https://docs.worldviz.com/vizard/latest/openxr.htm  (CONTROLLER_SQUEEZE_VALUE,
     <client>.setVibrationLeftHand/RightHand(duration, frequency, amplitude 0-1))
 https://docs.worldviz.com/vizard/latest/commands/viz/playSound.htm
 https://docs.worldviz.com/vizard/latest/commands/node3d/alpha.htm
+https://docs.worldviz.com/vizard/latest/commands/node3d/blendFunc.htm
+https://docs.worldviz.com/vizard/latest/commands/node3d/drawOrder.htm
 https://docs.worldviz.com/vizard/latest/commands/viz/vertexColor.htm
 https://docs.worldviz.com/vizard/latest/commands/viz/startLayer.htm
 https://docs.worldviz.com/vizard/latest/commands/viz/lineWidth.htm
@@ -186,18 +188,39 @@ POWERUP_HEIGHT = 1.1
 POWERUP_SIZE = 0.45
 PICKUP_AHEAD = 2.6      # m: decided at the tip of the hood / rozstrzygniecie
 PICKUP_RADIUS = 1.35    # m sideways tolerance / tolerancja boczna
-EFFECT_POOL = 3
-EFFECT_SECONDS = 0.5    # local burst, no full-screen flash / bez blysku ekranu
+MAGNET_RANGE = 16.0     # m: a crystal in reach leans towards the car / przyciaganie
+# Pickup burst: local, below one per second, no camera shake or time stop.
+# Efekt zebrania: lokalny, rzadszy niz raz na sekunde, bez ruchu kamery.
+EFFECT_POOL = 2
+EFFECT_SECONDS = 0.95
+FLASH_SECONDS = 0.22    # soft glow at the crystal / miekka poswiata
+FLASH_RADIUS = 0.75     # m at ~3 m from the eyes
+RING_SECONDS = 0.42
+SPARKS_BURST = 14       # fly outwards / rozpryskuja sie
+SPARKS_HOMING = 6       # fly to the combo counter / leca do licznika combo
+SPARKS_MILESTONE = (22, 10)
+HOMING_DELAY = 0.16
+HOMING_STEP = 0.035
+HOMING_SECONDS = 0.34
+POPUP_SECONDS = 0.8
+MILESTONE_EVERY = 5     # bigger reward every n-th combo / wieksza nagroda
+MILESTONE_WORDS = (u'SUPER!', u'MEGA!', u'ULTRA!')
 GATE_COUNT = 8
 GATE_SPACING = 32.0
 ENERGY_SECONDS = 2.0    # neon gates follow the boost over >= 2 s / plynnie
 COMBO_POS = (-0.52, 0.98, 0.68)
-COMBO_POP_SECONDS = 0.25
+COMBO_POP_SECONDS = 0.12 # fade-in of the counter / pojawienie sie licznika
+COMBO_PUNCH = 0.55      # springy jump of the counter / sprezysty podskok
+COMBO_GLOW_RISE = 0.15  # s; one smooth swell per crystal / lagodne rozjasnienie
+COMBO_GLOW_HOLD = 0.7   # until the sparks have landed / az dolecia iskry
+COMBO_GLOW_FALL = 0.45
 COMBO_FADE_SECONDS = 0.8 # fade-out after a lost combo / wygaszanie po utracie
 VIBRATION_SECONDS = 0.07
 VIBRATION_BASE = 0.35   # amplitude 0..1, + VIBRATION_STEP per combo
 VIBRATION_STEP = 0.06
 SOUND_LEVELS = 8        # pickup_1.wav .. pickup_8.wav, rising pitch
+SOUND_LOOP = (6, 7, 8, 7) # melody above level 8 / melodia powyzej 8
+MILESTONE_SOUNDS = 3    # milestone_1.wav .. milestone_3.wav
 
 # Scene layout (m) / Uklad sceny
 ROAD_HALF = 5.0
@@ -290,6 +313,17 @@ def clamp(value, low, high):
     return max(low, min(high, value))
 
 
+def ease_out_back(t):
+    # Fast start, slight overshoot, settles at 1 / lekkie przestrzelenie.
+    t = clamp(t, 0.0, 1.0) - 1.0
+    return 1.0 + 2.9 * t * t * t + 1.9 * t * t
+
+
+def light(color, k):
+    # Colour of an additive node: black adds nothing / czern nic nie dodaje.
+    return tuple(clamp(c * k, 0.0, 1.0) for c in color)
+
+
 def v_add(a, b):
     return (a[0] + b[0], a[1] + b[1], a[2] + b[2])
 
@@ -350,6 +384,54 @@ def mesh(triangles, color):
     node = viz.endLayer()
     node.color(color)
     return flat(node)
+
+
+def glow_mesh(triangles):
+    """Additive light (GL_ONE, GL_ONE as in Vizard's pit.py): fades to black.
+    Swiatlo addytywne: kolor czarny = niewidoczne, wiec zanika bez alpha."""
+    node = mesh(triangles, (0.0, 0.0, 0.0))
+    node.enable(viz.BLEND)
+    node.blendFunc(viz.GL_ONE, viz.GL_ONE)
+    node.disable(viz.DEPTH_WRITE)
+    node.drawOrder(100)
+    node.visible(False)
+    return node
+
+
+def circle(radius, segments):
+    return [(radius * math.cos(2 * math.pi * k / segments),
+             radius * math.sin(2 * math.pi * k / segments), 0.0) for k in range(segments + 1)]
+
+
+def glow_triangles(layers=24, segments=24):
+    # Stacked unit discs add up to a soft radial glow, brightest in the middle.
+    # Nalozone kola sumuja sie w miekka poswiate (kolor dotyczy jednej warstwy).
+    triangles = []
+    for i in range(1, layers + 1):
+        points = circle((i / float(layers)) ** 1.7, segments)
+        triangles.extend([((0.0, 0.0, 0.0), p, q) for p, q in zip(points, points[1:])])
+    return triangles
+
+
+def ring_triangles(widths=(.012, .03, .06, .11), segments=48):
+    # Unit ring: thin bright line with a soft edge / cienka linia z poswiata.
+    triangles = []
+    for w in widths:
+        inner, outer = circle(1.0 - w, segments), circle(1.0 + w, segments)
+        for k in range(segments):
+            a, b, c, d = inner[k], outer[k], outer[k + 1], inner[k + 1]
+            triangles.extend([(a, b, c), (a, c, d)])
+    return triangles
+
+
+def spark_triangles():
+    # Unit streak along +X, head at 0, two layers: core and glow / smuga iskry.
+    triangles = []
+    for half, tail in ((.05, -.8), (.13, -1.0)):
+        head, back = (half * 1.6, 0.0, 0.0), (tail, 0.0, 0.0)
+        up, down = (-.05, half, 0.0), (-.05, -half, 0.0)
+        triangles.extend([(head, up, back), (head, back, down)])
+    return triangles
 
 
 def colored_mesh(kind, vertices, width=None):
@@ -975,98 +1057,222 @@ class VaporwaveWorld(object):
         self.place(self.board_frame, (0, -drop, 0))
         self.place(self.text, (0, TEXT_Y - drop, BOARD_Z - .02))
 
-    # ---- power-ups: crystals with a halo / power-upy: krysztaly z aureola ----
-    def _build_powerups(self):
+    # ---- power-ups: faceted crystals with a glow / krysztaly z poswiata ----
+    def _crystal_facets(self):
+        # Alternating light and dark faces glitter while the crystal spins.
+        # Na przemian jasne i ciemne scianki migocza przy obrocie.
         r = POWERUP_SIZE
         top, bottom = (0.0, r, 0.0), (0.0, -r, 0.0)
-        ring = [(r * .62 * math.cos(k * math.pi / 2), 0.0, r * .62 * math.sin(k * math.pi / 2))
-                for k in range(4)]
-        core = []
-        for i in range(4):
-            a, b = ring[i], ring[(i + 1) % 4]
-            core.extend([(top, a, b), (bottom, b, a)])
-        points = [(r * 1.5 * math.cos(2 * math.pi * k / 16), r * 1.5 * math.sin(2 * math.pi * k / 16), 0.0)
-                  for k in range(17)]
-        halo = []
-        for p, q in zip(points, points[1:]):
-            halo.extend(beam_triangles(p, q, .05))
+        ring = [(r * .58 * math.cos(k * math.pi / 3), 0.0, r * .58 * math.sin(k * math.pi / 3))
+                for k in range(6)]
+        facets = ([], [])
+        for i in range(6):
+            a, b = ring[i], ring[(i + 1) % 6]
+            facets[i % 2].append((top, a, b))
+            facets[(i + 1) % 2].append((bottom, b, a))
+        return facets
+
+    def _build_powerups(self):
+        bright, dark = self._crystal_facets()
+        halo = [tuple(v_scale(p, POWERUP_SIZE * 1.5) for p in tri)
+                for tri in ring_triangles((.02, .05), 32)]
+        glow = glow_triangles(16, 20)
+        self.crystal_colors = [mix(rgb(NEON_CYAN), (1.0, 1.0, 1.0), .55),
+                               mix(rgb(NEON_CYAN), rgb(PALM_TRUNK), .35), rgb(NEON_MAGENTA)]
         self.powerups = []
         for i in range(POWERUP_POOL):
-            item = dict(core=mesh(core, rgb(NEON_CYAN)), halo=mesh(halo, rgb(NEON_MAGENTA)),
-                        active=False, s=0.0, u=0.0, fade=-1.0)
+            item = dict(parts=[mesh(bright, rgb(NEON_CYAN)), mesh(dark, rgb(NEON_CYAN)),
+                               mesh(halo, rgb(NEON_MAGENTA))],
+                        glow=glow_mesh(glow), active=False, s=0.0, u=0.0, fade=-1.0)
             self.show_powerup(item, False)
             self.powerups.append(item)
 
     def show_powerup(self, item, shown):
-        item['core'].visible(shown)
-        item['halo'].visible(shown)
+        for node in item['parts']:
+            node.visible(shown)
+        item['glow'].visible(shown)
 
-    def place_powerup(self, item, pose, d, spin):
+    def magnet(self, d, offset):
+        """0..1: how strongly a crystal within reach leans towards the car.
+        Only a visual hint; the pickup test uses the real lane position."""
+        reach = smoothstep((PICKUP_RADIUS * 1.2 - abs(offset)) / (PICKUP_RADIUS * .6))
+        return reach * smoothstep((MAGNET_RANGE - d) / MAGNET_RANGE)
+
+    def place_powerup(self, item, pose, d, spin, pull=0.0):
         x, z, yaw = pose
-        y = POWERUP_HEIGHT + .12 * math.sin(math.radians(spin * 2.0))
-        self.place(item['core'], (x, y, z), yaw + spin)
-        self.place(item['halo'], (x, y, z), yaw)
+        x *= 1.0 - .7 * pull
+        y = POWERUP_HEIGHT + .12 * math.sin(math.radians(spin * 2.0)) * (1.0 - pull)
+        scale = [1.0 + .3 * pull] * 3
+        for node, turn in zip(item['parts'], (spin, spin, 0.0)):
+            self.place(node, (x, y, z), yaw + turn)
+            node.setScale(scale)
+        self.place(item['glow'], (x, y, z + .1), yaw)
+        item['glow'].setScale([1.15 + .5 * pull] * 3)
         # Crystals emerge from the horizon colour, no pop-in / bez wyskakiwania.
         fade = smoothstep((POWERUP_SPAWN - d) / POWERUP_FADE)
+        item['glow'].color(light(rgb(NEON_CYAN), fade * (.024 + .02 * pull)))
         if fade != item['fade']:
             item['fade'] = fade
-            item['core'].color(mix(self.palm_hidden, rgb(NEON_CYAN), fade))
-            item['halo'].color(mix(self.palm_hidden, rgb(NEON_MAGENTA), fade))
+            for node, color in zip(item['parts'], self.crystal_colors):
+                node.color(mix(self.palm_hidden, color, fade))
 
     def combo_color(self, combo):
         tiers = [rgb(NEON_CYAN), rgb(NEON_MAGENTA), rgb(NEON_PINK), rgb(SUN_BANDS[0])]
         return tiers[min(len(tiers) - 1, max(combo - 1, 0) // 4)]
 
-    # ---- pickup burst: local, short, no screen flash / lokalny efekt zebrania ----
+    # ---- pickup burst / efekt zebrania ----
+    # 0.00 s glow, white-hot crystal, rings, sparks and "x5" at the crystal
+    # 0.16 s some sparks turn towards the combo counter
+    # 0.50 s they land and the counter jumps again (synced with the sound)
     def _build_effects(self):
-        points = [(math.cos(2 * math.pi * k / 24), math.sin(2 * math.pi * k / 24), 0.0) for k in range(25)]
-        ring = []
-        for p, q in zip(points, points[1:]):
-            ring.extend(beam_triangles(p, q, .05))
-        shards = []
-        for k in range(10):
-            a = 2 * math.pi * k / 10
-            shards.extend(box_triangles((math.cos(a) * .8, math.sin(a) * .8, 0.0), (.1, .1, .1)))
+        rng = random.Random(SEED + 11)
+        bright, dark = self._crystal_facets()
+        glow, ring, streak = glow_triangles(), ring_triangles(), spark_triangles()
         self.effects = []
         for i in range(EFFECT_POOL):
-            effect = dict(ring=mesh(ring, rgb(NEON_CYAN)), shards=mesh(shards, rgb(NEON_PINK)),
-                          age=None, pos=(0.0, 0.0, 0.0))
+            text = viz.addText3D('')
+            text.alignment(viz.ALIGN_CENTER_CENTER)
+            text.disable(viz.LIGHTING)
+            sparks = []
+            for k in range(sum(SPARKS_MILESTONE)):
+                sparks.append(dict(node=glow_mesh(streak), turn=rng.uniform(-.2, .2),
+                                   speed=rng.uniform(4.5, 11.0), life=rng.uniform(.45, .8),
+                                   size=rng.uniform(.38, .7), depth=rng.uniform(0.0, .5),
+                                   landed=False))
+            effect = dict(glow=glow_mesh(glow), ghost=glow_mesh(bright + dark + bright),
+                          rings=[glow_mesh(ring) for k in range(3)], sparks=sparks,
+                          text=text, age=None, pos=(0.0, 0.0, 0.0), combo=0, turn=0.0,
+                          big=False, color=rgb(NEON_CYAN), counts=(0, 0))
             self._hide_effect(effect)
             self.effects.append(effect)
         self.effect_next = 0
 
     def _hide_effect(self, effect):
         effect['age'] = None
-        effect['ring'].visible(False)
-        effect['shards'].visible(False)
+        for node in [effect['glow'], effect['ghost'], effect['text']] + effect['rings']:
+            node.visible(False)
+        for spark in effect['sparks']:
+            spark['node'].visible(False)
 
     def burst(self, pos, combo):
         effect = self.effects[self.effect_next]
         self.effect_next = (self.effect_next + 1) % EFFECT_POOL
-        effect['age'] = 0.0
-        effect['pos'] = pos
-        effect['ring'].color(self.combo_color(combo))
-        effect['shards'].color(mix(self.combo_color(combo), (1.0, 1.0, 1.0), .35))
-        effect['ring'].visible(True)
-        effect['shards'].visible(True)
+        self._hide_effect(effect)
+        big = combo % MILESTONE_EVERY == 0
+        counts = SPARKS_MILESTONE if big else (SPARKS_BURST, SPARKS_HOMING)
+        effect.update(age=0.0, pos=pos, combo=combo, big=big, counts=counts,
+                      color=self.combo_color(combo), turn=combo * 2.4)
+        label = u'x%d' % combo
+        if big:
+            word = MILESTONE_WORDS[min(combo // MILESTONE_EVERY, len(MILESTONE_WORDS)) - 1]
+            label = word + u'\n' + label
+        effect['text'].message(label)
+        for spark in effect['sparks']:
+            spark['landed'] = False
         self._update_effects(0.0)
+
+    def _show(self, node, color, k):
+        # Additive part: switched off when it adds no light / wylaczana w czerni.
+        shown = k > .004
+        node.visible(shown)
+        if shown:
+            node.color(light(color, k))
+        return shown
 
     def _update_effects(self, dt):
         for effect in self.effects:
             if effect['age'] is None:
                 continue
             effect['age'] += dt
-            t = effect['age'] / EFFECT_SECONDS
-            if t >= 1.0:
+            age = effect['age']
+            if age >= EFFECT_SECONDS:
                 self._hide_effect(effect)
                 continue
-            grow = .35 + .85 * (1.0 - (1.0 - t) ** 3)
-            fade = 1.0 - smoothstep(t)
-            for key, extra, spin in (('ring', 1.0, 0.0), ('shards', 1.25, 160.0 * t)):
-                node = effect[key]
-                self.place(node, effect['pos'], 0.0, 0.0, spin)
-                node.setScale([grow * extra] * 3)
-                node.alpha(fade)
+            self._update_flash(effect, age)
+            self._update_sparks(effect, age)
+            self._update_popup(effect, age)
+
+    def _update_flash(self, effect, age):
+        pos, color, size = effect['pos'], effect['color'], 1.25 if effect['big'] else 1.0
+        white = (1.0, 1.0, 1.0)
+        t = clamp(age / FLASH_SECONDS, 0.0, 1.0)
+        if self._show(effect['glow'], mix(white, color, .35 + .65 * t), .085 * (1.0 - t) ** 2):
+            self.place(effect['glow'], pos)
+            effect['glow'].setScale([FLASH_RADIUS * size * (.55 + .45 * ease_out_back(t))] * 3)
+        # The crystal turns white-hot, stretches and is gone / krysztal znika w swietle.
+        t = clamp(age / .16, 0.0, 1.0)
+        if self._show(effect['ghost'], mix(white, color, .35 + .65 * t), .45 * (1.0 - t)):
+            self.place(effect['ghost'], pos, 220.0 * t)
+            effect['ghost'].setScale([1.3 * (1.0 - .75 * t), 1.3 * (1.0 + 1.3 * t), 1.3 * (1.0 - .75 * t)])
+        tints = (mix(color, white, .35), rgb(NEON_MAGENTA), rgb(NEON_CYAN))
+        for i, node in enumerate(effect['rings']):
+            t = clamp((age - .06 * i) / RING_SECONDS, 0.0, 1.0)
+            used = (i < 2 or effect['big']) and t > 0.0
+            if self._show(node, tints[i], (.55, .34, .34)[i] * (1.0 - t) ** 1.6 if used else 0.0):
+                self.place(node, pos)
+                grow = 1.0 - (1.0 - t) ** 4
+                node.setScale([(.3 + (.95, .7, 1.2)[i] * grow) * size] * 3)
+
+    def _update_sparks(self, effect, age):
+        bursting, homing = effect['counts']
+        x0, y0, z0 = effect['pos']
+        white = (1.0, 1.0, 1.0)
+        palette = (effect['color'], rgb(NEON_CYAN), rgb(NEON_MAGENTA), rgb(SUN_BANDS[0]))
+        total = bursting + homing
+        for k, spark in enumerate(effect['sparks']):
+            node = spark['node']
+            if k >= total:
+                node.visible(False)
+                continue
+            # Golden-angle order spreads both groups evenly around the crystal.
+            angle = effect['turn'] + k * 2.39996 + spark['turn']
+            dx, dy = math.cos(angle), math.sin(angle)
+            drag = math.exp(-7.0 * age)
+            reach = spark['speed'] * (1.0 - drag) / 7.0
+            x, y, z = x0 + dx * reach, y0 + dy * reach - 1.2 * age * age, z0 + spark['depth'] * (1.0 - drag)
+            length, roll = spark['size'] * (.4 + .8 * drag), math.degrees(angle)
+            tint = mix(palette[k % 4], white, .45 * drag)
+            bright = (1.0 - clamp(age / spark['life'], 0.0, 1.0)) ** 1.2
+            if k >= bursting:
+                i = k - bursting
+                t = (age - HOMING_DELAY - HOMING_STEP * i) / HOMING_SECONDS
+                bright = 1.0
+                if t >= 1.0:
+                    bright = 0.0
+                    if not spark['landed']:
+                        spark['landed'] = True
+                        self.punch_combo(.16)
+                elif t > 0.0:
+                    # Curve over the hood into the counter / luk nad maska do licznika.
+                    e = t * t * (1.6 - .6 * t)
+                    cx, cy, cz = COMBO_POS
+                    mx, my, mz = x + (cx - x) * .35 + dx * .25, max(y, cy) + .25, z * .62
+                    q = 1.0 - e
+                    nx = q * q * x + 2 * q * e * mx + e * e * cx
+                    ny = q * q * y + 2 * q * e * my + e * e * cy
+                    nz = q * q * z + 2 * q * e * mz + e * e * cz
+                    tx = q * (mx - x) + e * (cx - mx)
+                    ty = q * (my - y) + e * (cy - my)
+                    roll = math.degrees(math.atan2(ty, tx))
+                    # Same apparent size while it comes closer / stala wielkosc katowa.
+                    length = spark['size'] * 1.1 * nz / z0
+                    x, y, z = nx, ny, nz
+            if self._show(node, tint, bright):
+                self.place(node, (x, y, z), 0.0, 0.0, roll)
+                node.setScale([length, length * .55, length])
+
+    def _update_popup(self, effect, age):
+        t = age / POPUP_SECONDS
+        node = effect['text']
+        node.visible(t < 1.0)
+        if t >= 1.0:
+            return
+        size = (.4 if effect['big'] else .34) * (.35 + .65 * ease_out_back(age / .2))
+        x, y, z = effect['pos']
+        self.place(node, (x * .8, y + (1.2 if effect['big'] else 1.05) + .25 * (1.0 - (1.0 - t) ** 3), z + .1))
+        node.setScale([size] * 3)
+        node.color(*mix((1.0, 1.0, 1.0), effect['color'], .3 * smoothstep(age / .25)))
+        node.alpha(1.0 - smoothstep((t - .6) / .4))
 
     # ---- combo counter on the dashboard / licznik combo na desce ----
     def _build_combo(self):
@@ -1074,34 +1280,69 @@ class VaporwaveWorld(object):
         self.combo_text.alignment(viz.ALIGN_CENTER_CENTER)
         self.combo_text.disable(viz.LIGHTING)
         self.combo_text.visible(False)
+        self.combo_glow = glow_mesh(glow_triangles())
+        # Not cut off by the dashboard surface / deska nie ucina poswiaty.
+        self.combo_glow.disable(viz.DEPTH_TEST)
+        self._clear_combo()
+
+    def _clear_combo(self):
         self.combo_value = 0
         self.combo_shown = 0
-        self.combo_pop = 1.0
         self.combo_fade = 0.0
+        self.punch = self.punch_speed = 0.0
+        self.combo_light = self.combo_hold = 0.0
+
+    def punch_combo(self, amount):
+        # A push on a spring, so quick pushes add up without jitter.
+        # Pchniecie sprezyny: szybkie pchniecia sumuja sie bez drgan.
+        self.punch_speed += 34.0 * amount
 
     def set_combo(self, combo):
         if combo > self.combo_value:
-            self.combo_pop = 0.0
+            self.punch_combo(COMBO_PUNCH if combo % MILESTONE_EVERY == 0 else COMBO_PUNCH * .7)
+            self.combo_hold = COMBO_GLOW_HOLD
         if combo > 0:
             self.combo_text.message(u'COMBO x%d' % combo)
             self.combo_shown = combo
         self.combo_value = combo
 
     def _update_combo(self, dt):
-        self.combo_pop = min(1.0, self.combo_pop + dt / COMBO_POP_SECONDS)
         goal = 1.0 if self.combo_value > 0 else 0.0
         step = dt / (COMBO_POP_SECONDS if goal > self.combo_fade else COMBO_FADE_SECONDS)
         self.combo_fade += clamp(goal - self.combo_fade, -step, step)
+        left = dt
+        while left > 0.0:
+            h = min(left, .005)
+            self.punch_speed -= (480.0 * self.punch + 18.0 * self.punch_speed) * h
+            self.punch = clamp(self.punch + self.punch_speed * h, -.4, COMBO_PUNCH)
+            left -= h
+        # One slow swell per crystal, never a flicker / jedno lagodne rozjasnienie.
+        self.combo_hold = max(0.0, self.combo_hold - dt)
+        if self.combo_hold > 0.0:
+            self.combo_light = min(1.0, self.combo_light + dt / COMBO_GLOW_RISE)
+        else:
+            self.combo_light = max(0.0, self.combo_light - dt / COMBO_GLOW_FALL)
+        glow = smoothstep(self.combo_light)
         visible = self.combo_fade > .01
         self.combo_text.visible(visible)
         if not visible:
+            self.combo_glow.visible(False)
             return
-        scale = .065 * (1.0 + .45 * (1.0 - smoothstep(self.combo_pop)))
-        self.combo_text.setScale([scale, scale, scale])
-        self.combo_text.color(*self.combo_color(self.combo_shown))
+        scale = .065 * (1.0 + self.punch)
+        color = self.combo_color(self.combo_shown)
+        x, y, z = COMBO_POS
+        if goal == 0.0:
+            # Lost: the counter dims and sinks / utrata: licznik gasnie i opada.
+            color = mix(rgb(PALM_TRUNK), color, self.combo_fade)
+            y -= .07 * (1.0 - self.combo_fade)
+        self.combo_text.setScale([scale] * 3)
+        self.combo_text.color(*mix(color, (1.0, 1.0, 1.0), .55 * glow))
         self.combo_text.alpha(self.combo_fade)
         # Turned towards the driver's eyes / zwrocony w strone oczu kierowcy.
-        self.place(self.combo_text, COMBO_POS, -32.0, 12.0)
+        self.place(self.combo_text, (x, y, z), -32.0, 12.0)
+        if self._show(self.combo_glow, color, .035 * glow * self.combo_fade):
+            self.place(self.combo_glow, (x * 1.04, y, z * 1.04), -32.0, 12.0)
+            self.combo_glow.setScale([.3, .13, .3])
 
     # ---- hand markers in VR / znaczniki dloni w VR ----
     def _build_hands(self):
@@ -1135,7 +1376,7 @@ class VaporwaveWorld(object):
             gate['color'] = None
         for effect in self.effects:
             self._hide_effect(effect)
-        self.combo_value, self.combo_shown, self.combo_pop, self.combo_fade = 0, 0, 1.0, 0.0
+        self._clear_combo()
         self.update(0.0, 0.0, 0.0, 0.0)
 
     def update(self, dt, s, car_u, energy=0.0):
@@ -1219,7 +1460,8 @@ class Sounds(object):
     def __init__(self):
         self.files = {}
         self.ok = True
-        names = ['pickup_%d' % i for i in range(1, SOUND_LEVELS + 1)] + ['combo_lost']
+        names = (['pickup_%d' % i for i in range(1, SOUND_LEVELS + 1)] +
+                 ['milestone_%d' % i for i in range(1, MILESTONE_SOUNDS + 1)] + ['combo_lost'])
         for name in names:
             path = os.path.join(AUDIO_DIR, name + '.wav')
             if not os.path.isfile(path):
@@ -1242,6 +1484,17 @@ class Sounds(object):
         except Exception as exc:
             print('Sound error / Blad dzwieku:', exc)
             self.ok = False
+
+
+def pickup_sound(combo):
+    """Rising notes, a chord every n-th combo, then a melody instead of one tone.
+    Rosnace dzwieki, akord co n-te combo, potem melodia zamiast jednego tonu."""
+    if combo % MILESTONE_EVERY == 0:
+        return 'milestone_%d' % min(combo // MILESTONE_EVERY, MILESTONE_SOUNDS)
+    level = combo - combo // MILESTONE_EVERY
+    if level <= SOUND_LEVELS:
+        return 'pickup_%d' % level
+    return 'pickup_%d' % SOUND_LOOP[(combo % MILESTONE_EVERY - 1) % len(SOUND_LOOP)]
 
 
 class PowerUpTrack(object):
@@ -1295,15 +1548,17 @@ class PowerUpTrack(object):
                 continue
             d = item['s'] - s
             pose = world.road_pose(d, item['u'])
+            pull = world.magnet(d, car_u - item['u'])
             if d <= PICKUP_AHEAD:
                 item['active'] = False
                 world.show_powerup(item, False)
                 if abs(car_u - item['u']) < PICKUP_RADIUS:
-                    events.append(('pickup', (pose[0], POWERUP_HEIGHT, max(pose[1], PICKUP_AHEAD + .4))))
+                    events.append(('pickup', (pose[0] * (1.0 - .7 * pull), POWERUP_HEIGHT,
+                                              max(pose[1], PICKUP_AHEAD + .4))))
                 else:
                     events.append(('miss', None))
                 continue
-            world.place_powerup(item, pose, d, self.spin)
+            world.place_powerup(item, pose, d, self.spin, pull)
         return events
 
 
@@ -1428,7 +1683,7 @@ class Experience(object):
         if not self.closing:
             self.level = min(MAX_LEVEL, self.level + 1)
         self._marker(21, 'POWERUP')
-        self.sounds.play('pickup_%d' % min(self.combo, SOUND_LEVELS))
+        self.sounds.play(pickup_sound(self.combo))
         hands = self.grabbed if any(self.grabbed) else [True, True]
         self.controls.vibrate(hands, VIBRATION_BASE + VIBRATION_STEP * (min(self.combo, 11) - 1),
                               VIBRATION_SECONDS)
