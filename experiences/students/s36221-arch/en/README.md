@@ -2,7 +2,7 @@
 
 # Vaporwave Drive (working title)
 
-> **Status: version 0.5 (preparing for session 3).** A fast retro drive in the style of 1980s arcade games, aimed at arousal. The car drives by itself and the participant steers it to collect crystals and orbs and to avoid neon cars. Crystals speed the car up, raise the combo and charge the TURBO bar. In TURBO the cars can be smashed. A session lasts 300 s.
+> **Status: version 0.6 (preparing for session 3).** A fast retro drive in the style of 1980s arcade games, aimed at arousal. The car drives by itself and the participant steers it to collect crystals and orbs and to avoid neon cars. Crystals speed the car up, raise the combo and charge the TURBO bar. In TURBO the cars can be smashed. A session lasts 300 s.
 >
 > **Warning: many fast, bright effects.** The experience is not intended for people with epilepsy, especially photosensitive epilepsy (see "Safety and limitations").
 
@@ -12,7 +12,7 @@
 - Project title: Vaporwave Drive (working title)
 - Original project URL: https://github.com/s36221-arch/XR-LivingLab-OpenVR/tree/vaporwave-drive/experiences/students/s36221-arch
 - Code licence: GPL-3.0
-- Preferred citation: s36221-arch (2026). *Vaporwave Drive* [VR experience, version 0.5]. XR Living Lab, IP PAN. https://github.com/s36221-arch/XR-LivingLab-OpenVR/tree/vaporwave-drive/experiences/students/s36221-arch
+- Preferred citation: s36221-arch (2026). *Vaporwave Drive* [VR experience, version 0.6]. XR Living Lab, IP PAN. https://github.com/s36221-arch/XR-LivingLab-OpenVR/tree/vaporwave-drive/experiences/students/s36221-arch
 - Own contribution and prior work:
   - The concept of the experience is original. Its aim (arousal) was set after the concept was presented to the course leader on 2026-12-11.
   - The skeleton of `main.py` comes from the [XR Living Lab template](https://github.com/gpVRLABippas/XR-LivingLab-OpenVR/tree/main/template): display selection, controller buttons and the BIOPAC footer. Changes to it are listed under "Controls".
@@ -27,11 +27,11 @@ Authors retain copyright in their own contribution. See the [collaboration and a
 **Aim:** a short-term rise in the participant's arousal – a sense of energy and activation. Arousal is understood as one of the two basic dimensions of affect, next to pleasure (Russell, 1980).
 
 **Mechanism:** a reward loop with immediate feedback, built from elements of arcade games.
-1. **Constant motion, a simple task.** The car drives by itself at a base speed of about 72 km/h. The participant does not accelerate; they only steer. Crystals appear every 40 m in one of four lanes, and a trail of orbs between them shows the way to the next one.
+1. **Constant motion, a simple task.** The car drives by itself at a base speed of about 86 km/h. The participant does not accelerate; they only steer. Crystals appear every 60 m in one of four wide lanes, often two lanes away from the last one, so the participant has to keep changing their line and aim well. A trail of orbs between them shows the way to the next one.
 2. **Immediate reward.** Each crystal gives several signals at once: a sound whose pitch rises with the streak, a flash of the crystal with rings, sparks, a label with the streak length, a controller vibration and a bouncing "COMBO xN" counter in the corner of the dashboard. Some of the sparks fly into the counter, so the participant sees where the points come from. Every fifth combo point gives a bigger reward: a chord, more sparks, a wave of light over the ground, fireworks above the city and a word (e.g. "SUPER!", "MEGA!", "KOSMOS!"). The orbs play short, rising notes, so something keeps happening between the crystals too.
-3. **Escalation.** Each crystal speeds the car up by 3.5 m/s, up to about 173 km/h after eight in a row. The pitch, the brightness of the neon gates, the light streaks beside the road and the density of the music rise as well. Higher speed leaves less time to react, so the task gets harder by itself.
-4. **Climax: TURBO.** Crystals, orbs and close passes charge a glowing bar on the dashboard. A full bar starts 8 s of TURBO: speed up to about 209 km/h, a neon tunnel, an extra music layer, easier collecting and no penalty for a miss. The cars then turn from red to cyan and can be smashed (combo +2).
-5. **Risk of loss.** A missed crystal resets the combo and lowers the speed by two levels. Hitting a red car resets the combo and the TURBO bar and lowers the speed by four levels. Braking also resets the combo. Passing right next to a car gives a bonus ("BLISKO!", close), so taking a risk pays off.
+3. **Escalation.** Each crystal speeds the car up by 4 m/s, up to about 202 km/h after eight in a row. The pitch, the brightness of the neon gates, the light streaks beside the road and the density of the music rise as well, and on the monitor the picture widens. Higher speed leaves less time to react, so the task gets harder by itself.
+4. **Climax: TURBO.** Crystals, orbs and close passes charge a glowing bar on the dashboard. A full bar starts 8 s of TURBO: speed up to about 252 km/h, a neon tunnel, an extra music layer, slightly easier collecting and no penalty for a miss. The cars then turn from red to cyan and can be smashed (combo +2), but the participant has to aim at them.
+5. **Risk of loss.** A missed crystal resets the combo and lowers the speed by two levels. Hitting a red car resets the combo and the TURBO bar and lowers the speed by four levels. Braking also resets the combo. The cars drive at their own steady speed, change lanes and sometimes block the orb trail, so the participant has to overtake and get back on line. Passing right next to a car gives a bonus ("BLISKO!", close), so taking a risk pays off.
 
 Background: rewarding events in video games evoke phasic physiological responses, including a rise in skin conductance (Ravaja et al., 2006; methods review: Kivikangas et al., 2011). Playing a video game is associated with striatal dopamine release (Koepp et al., 1998), and dopamine neurons respond to rewards that are not fully predictable (Schultz, Dayan & Montague, 1997). This is why the lane pattern varies (while being identical for every participant) and the reward grows with the streak. The experience does not measure dopamine; arousal is assessed indirectly through EDA and HRV (see the hypothesis).
 
@@ -66,11 +66,11 @@ The reference was a vaporwave illustration supplied by the author (moodboard). T
 |---|---|---|---|
 | Welcome screen | outside the session | The car is parked. A board behind the hood shows the rules and controls. In VR the seat aligns with the head. | — |
 | Orientation | 0–6 s | ENTER or A. The music starts and the car smoothly reaches base speed. The board stays 6 s, then hides behind the hood. | 1 START |
-| Game | 6–280 s | Crystals and orbs appear, and cars after the first five crystals. A full bar starts TURBO for 8 s. | 11 GAME_START, 21 POWERUP, 22 COMBO_LOST, 23 TURBO_START, 24 CRASH |
+| Game | 6–280 s | Crystals and orbs appear, and cars after the first four crystals. A full bar starts TURBO for 8 s. | 11 GAME_START, 21 POWERUP, 22 COMBO_LOST, 23 TURBO_START, 24 CRASH |
 | Wind-down | 280–300 s | Nothing new appears. The car returns to base speed, the gates dim and only the quiet base of the music is left. | 13 CLOSING_START |
 | End | 300 s or E/B | The car brakes gently to a stop and the music fades. Board: "Koniec przejażdżki. Najlepsze combo: xN. Rozbite auta: M. R – od nowa, ESC – wyjście." (end of the ride, best combo, cars smashed, R restart, ESC exit). | 2 END |
 
-Crystals, orbs and cars come from a fixed random seed, so every participant gets the same track. This makes runs easier to compare. How far the participant gets and when TURBO starts depends on how they play.
+Crystals, orbs and cars come from a fixed random seed, so every participant gets the same track. This makes runs easier to compare. How far the participant gets, when TURBO starts and where they catch up with the cars depends on how they play.
 
 **Participant instruction** (shown on the board before the start, in Polish):
 > Collect crystals and orbs – the car speeds up. Avoid the red cars. A crash resets the combo. Full bar on the dashboard = TURBO: smash the cars! Steer: side arrows or grab the wheel (grip). Brake: down arrow / left trigger (resets the combo). Discomfort? Brake, close your eyes or take off the headset. ENTER or A – start.
@@ -97,6 +97,8 @@ One controller is enough: the hand holds the wheel with the grip button and the 
 - The car has no throttle: the up arrow and the right trigger do nothing. The TEST marker is only on SPACE.
 - HOME in VR re-aligns the seat.
 
+**Field of view (FOV):** on the monitor the picture widens smoothly with the speed, from 66° to 86° vertically (constants `FOV_DRIVE` and `FOV_FAST`). While the text board is shown it is narrower (50°) so that the text can be read. The camera neither moves nor turns. In the headset the lenses set the FOV and the program does not change it.
+
 ## BIOPAC markers
 | Code | Name | When |
 |---|---|---|
@@ -112,7 +114,7 @@ One controller is enough: the hand holds the wheel with the grip button and the 
 | 23 | TURBO_START | full bar, TURBO begins (8 s) |
 | 24 | CRASH | a car is hit: smashed in TURBO (reward) or a crash outside TURBO (loss) |
 
-Codes 1–5 are fixed by the protocol. The default is `MARKER_MODE = 'OFF'`: markers go only to the console and no hardware is needed. Code 24 has two meanings. A car smashed in TURBO comes within about 9 s after code 23. After a crash outside TURBO, code 22 follows 24 at once if the combo was above zero. In TURBO crystals arrive about every 0.7 s, with at most one car between two crystals. That gives up to about 3 markers per second. A TTL pulse takes 0.25 s including the gap, so 4 per second fit, but with several events at once a marker may be up to about 0.5 s late. A console entry does not prove reception; only the course leader can confirm it in the AcqKnowledge recording.
+Codes 1–5 are fixed by the protocol. The default is `MARKER_MODE = 'OFF'`: markers go only to the console and no hardware is needed. Code 24 has two meanings. A car smashed in TURBO comes within about 9 s after code 23. After a crash outside TURBO, code 22 follows 24 at once if the combo was above zero. In TURBO crystals arrive about every 0.9 s, with at most one car between two crystals. That gives about 2 markers per second. A TTL pulse takes 0.25 s including the gap, so 4 per second fit, but with several events at once a marker may be up to about 0.5 s late. A console entry does not prove reception; only the course leader can confirm it in the AcqKnowledge recording.
 
 ## Installation, Vizard version and dependencies
 1. WorldViz Vizard 8.3.1 on Windows. No pip packages are needed.
@@ -122,9 +124,9 @@ Codes 1–5 are fixed by the protocol. The default is `MARKER_MODE = 'OFF'`: mar
 5. Play seated, facing forward. The seat and wheel align with the head when the script starts, when the session starts and after HOME while parked.
 6. The Free licence ends the script 5 minutes after launch (F5), so the full 300 s session must be tested on a full or Lite licence. For short tests `SESSION_SECONDS` may be lowered locally, but the repository must keep 300.
 
-Game parameters are at the top of `main.py`, including `BASE_SPEED`, `BOOST_STEP`, `MAX_LEVEL`, `TURBO_BOOST`, `TURBO_SECONDS`, `POWERUP_SPACING`, `PICKUP_RADIUS`, `TRAFFIC_CHANCE`, `CURVE_MAX` and `MUSIC_VOLUME`.
+Game parameters are at the top of `main.py`, including `BASE_SPEED`, `BOOST_STEP`, `MAX_LEVEL`, `TURBO_BOOST`, `TURBO_SECONDS`, `FOV_DRIVE`, `FOV_FAST`, `POWERUP_SPACING`, `LANE_JUMPS`, `PICKUP_RADIUS`, `TRAFFIC_CHANCE`, `CAR_SPEED`, `CURVE_MAX` and `MUSIC_VOLUME`. The easiest way to change the difficulty is `PICKUP_RADIUS` (larger = easier).
 
-**Calmer variant:** `GENTLE = True` lowers the base speed to about 43 km/h and the top speed to about 130 km/h in TURBO, speeds up by no more than 4 m/s² and switches off the light streaks and the tunnel. The rules of the game stay the same. This variant has not been tested yet.
+**Calmer variant:** `GENTLE = True` lowers the base speed to about 43 km/h and the top speed to about 130 km/h in TURBO, speeds up by no more than 4 m/s², slows the other cars, widens the picture less and switches off the light streaks and the tunnel. The rules of the game stay the same. This variant has not been tested yet.
 
 ## EDA and HRV hypothesis
 Compared with the 5-minute baseline from the BIOPAC protocol:
@@ -136,43 +138,46 @@ Compared with the 5-minute baseline from the BIOPAC protocol:
 Limitations:
 - vection, fast music and possible discomfort can raise arousal on their own, regardless of the rewards;
 - hand movement on the wheel may cause EDA artefacts. I suggest EDA electrodes on the hand that does not steer (one controller is enough to play), to be agreed with the course leader;
-- events 21 are dense (about every 0.7–0.8 s at top speed), so single SCRs will overlap; averaged windows or the rarer events 22 and 23 are better suited for analysis.
+- events 21 are dense (about every 0.9–1.1 s at top speed), so single SCRs will overlap; averaged windows or the rarer events 22 and 23 are better suited for analysis.
 
 ## Tests and hardware
 - Version 0.1 (constant speed, no controls): run by the author on 2026-12-09. Notes: the car started too slowly and the texts should disappear. This led to player-controlled driving.
-- Version 0.5:
+- Version 0.5: run by the author on 2026-12-17. Notes: good overall, but collecting was too easy, objects were too close to each other, the drive could be more dynamic and the cars behaved unnaturally. This led to version 0.6.
+- Version 0.6:
   - Desktop: NOT TESTED
   - VR: NOT TESTED (planned: Meta Quest 2 via Link)
   - BIOPAC: NOT TESTED (`MARKER_MODE = 'OFF'`)
   - Full 300 s: NOT TESTED (needs a full or Lite licence)
 - Automated check without Vizard (2026-12-17):
-  - compiled with the Vizard 8 interpreter (Python 3.13), syntax compatible with Python 3.8: PASSED;
-  - simulation of a whole session on stub `viz` and `openxr` modules, desktop and VR: PASSED. It covered speeds, combo, orbs, TURBO, smashing and crashes, markers 1, 2, 4, 5, 11, 13 and 21–24, music, the end after 300 s, reset to the initial state and the same track for different players. After it only the brightness and size of effects, the music volume and the `GENTLE` variant changed. The simulation was not repeated with these changes;
-  - flicker in a computer preview, limit of 3 flashes per second (WCAG 2.3.1): FAILED. See "Safety and limitations".
+  - version 0.6, compiled with the Vizard 8 interpreter (Python 3.13), syntax compatible with Python 3.8: PASSED;
+  - version 0.5, simulation of a whole session on stub `viz` and `openxr` modules, desktop and VR: PASSED (before the final changes to effect brightness and volume). It covered speeds, combo, orbs, TURBO, smashing and crashes, markers 1, 2, 4, 5, 11, 13 and 21–24, music, the end after 300 s, reset to the initial state and the same track for different players. Version 0.6 was not checked in the simulation;
+  - version 0.5, flicker in a computer preview, limit of 3 flashes per second (WCAG 2.3.1): FAILED. See "Safety and limitations".
 
   This check does not replace a test in Vizard or in the headset.
 
 To check in Vizard:
+- whether the cars drive and change lanes naturally, and cars that are hit fly aside, not towards the player;
+- whether the widening picture on the monitor helps and is not tiring;
 - whether the three music layers play in sync and without a gap at the end of the loop (about 13.7 s);
 - whether `viz.playSound` plays overlapping sounds without cutting them off (the documentation does not say) and whether the mix is not too loud;
 - whether the effects are clear without covering the road or dazzling in the headset;
 - frame rate in VR, especially in TURBO;
 - difficulty: whether crystals can be collected and cars avoided at top speed;
 - legibility of Polish characters on the board and of the combo counter in the headset;
-- comfort at 173–209 km/h and in curves.
+- comfort at 202–252 km/h and in curves.
 
 ## Safety and limitations
-- **Flickering light: a risk with photosensitive epilepsy.** Version 0.5 stacks many fast, bright effects. In a measurement on a computer preview (2026-12-17) the centre of the image exceeded the recommended limit of 3 flashes per second: usually 3.5–5, in single spots up to 7.5. This affected about 3–6% of the image patches measured. The rings, shards and gates were dimmed further after the measurement, but it was not repeated. For this reason **people with epilepsy, a history of seizures or sensitivity to flickering light should not take part.** Flicker is reduced by:
+- **Flickering light: a risk with photosensitive epilepsy.** The game stacks many fast, bright effects. In a measurement of version 0.5 on a computer preview (2026-12-17) the centre of the image exceeded the recommended limit of 3 flashes per second: usually 3.5–5, in single spots up to 7.5. This affected about 3–6% of the image patches measured. After the measurement the rings, shards and gates were dimmed, and in version 0.6 the crystals, gates and arches were spaced further apart, but the speed went up too. The measurement was not repeated, so it is not known whether version 0.6 stays within the limit. For this reason **people with epilepsy, a history of seizures or sensitivity to flickering light should not take part.** Flicker is reduced by:
   - a shared limit on white flashes: at most two per second, further events are signalled by colour, movement and sound;
   - gates and tunnel arches that dim before they sweep past the eyes;
   - sparks and shards that brighten only once they have spread, and orbs that stop growing in view up close;
   - no full-view flashes and no strobe.
-- **Vection is very strong here**, because the car speeds up to about 173 km/h and to about 209 km/h in TURBO. Accelerations reach 8 m/s² (12 m/s² in TURBO and at full braking), so simulator sickness is more likely than in a calm drive. The risk is reduced by:
+- **Vection is very strong here**, because the car speeds up to about 202 km/h and to about 252 km/h in TURBO. Accelerations reach 10 m/s² (16 m/s² in TURBO, 12 m/s² at full braking), so simulator sickness is more likely than in a calm drive. The risk is reduced by:
   - **no programmatic rotation or translation of the view**: in curves the road bends ahead of the car and flows towards the player, and in VR only the head decides where the player looks;
   - a static sky, sun, mountains and city as a stable reference, and a fixed cockpit as a frame;
   - gentle curves with a radius of at least about 360 m, separated by straights;
   - smooth speed changes, no jumps;
-  - no bumps, shaking or tilting, also in a crash: the car breaks into shards that fly up and forward, and the speed drops smoothly;
+  - no bumps, shaking or tilting, also in a crash: the car that was hit and its shards fly forward and aside, and the speed drops smoothly;
   - the brake always works and stops the car. It costs the combo but never ends the session;
   - seat alignment only when parked, never while driving;
   - the `GENTLE` variant for people who find the full speed uncomfortable.

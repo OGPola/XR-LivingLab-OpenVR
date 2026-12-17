@@ -39,6 +39,7 @@ https://docs.worldviz.com/vizard/latest/commands/viz/vertexColor.htm
 https://docs.worldviz.com/vizard/latest/commands/viz/startLayer.htm
 https://docs.worldviz.com/vizard/latest/commands/viz/lineWidth.htm
 https://docs.worldviz.com/vizard/latest/commands/viz/clip.htm
+https://docs.worldviz.com/vizard/latest/commands/viz/fov.htm  (vertical, degrees)
 https://docs.worldviz.com/vizard/latest/commands/node3d/setEuler.htm
 https://docs.worldviz.com/vizard/latest/commands/node3d/disable.htm
 https://docs.worldviz.com/vizard/latest/commands/vizact/onkeydown.htm
@@ -145,28 +146,34 @@ SESSION_SECONDS = 300   # Never commit another value / Nie commitowac innej wart
 
 # Speed from power-ups / Predkosc z power-upow
 GENTLE = False          # True: slower, no streaks and tunnel / wariant lagodny
-BASE_SPEED = 20.0       # m/s (~72 km/h), constant cruise / stala predkosc bazowa
-BOOST_STEP = 3.5        # m/s per boost level / na poziom doladowania
-MAX_LEVEL = 8           # 20 + 8 * 3.5 = 48 m/s (~173 km/h)
-TURBO_BOOST = 10.0      # extra m/s in turbo: 58 m/s (~209 km/h)
+BASE_SPEED = 24.0       # m/s (~86 km/h), constant cruise / stala predkosc bazowa
+BOOST_STEP = 4.0        # m/s per boost level / na poziom doladowania
+MAX_LEVEL = 8           # 24 + 8 * 4 = 56 m/s (~202 km/h)
+TURBO_BOOST = 14.0      # extra m/s in turbo: 70 m/s (~252 km/h)
 MISS_LEVEL_DROP = 2     # levels lost per missed power-up / spadek za ominiecie
 CRASH_LEVEL_DROP = 4    # levels lost in a crash / spadek za zderzenie
-SPEED_UP = 8.0          # m/s^2 towards a higher target / przyspieszanie
-TURBO_SPEED_UP = 12.0
+SPEED_UP = 10.0         # m/s^2 towards a higher target / przyspieszanie
+TURBO_SPEED_UP = 16.0
 SPEED_DOWN = 6.0        # m/s^2 towards a lower target / zwalnianie
 BRAKE = 12.0            # m/s^2 at full brake / pelny hamulec
 END_BRAKE = 5.0         # m/s^2 automatic stop at the end / hamowanie na koncu
 OFFROAD_SPEED = 14.0    # m/s limit beside the road / poza droga
 OFFROAD_DRAG = 9.0      # m/s^2 smooth slow-down off the road
-STEER_LATERAL = 0.22    # sideways m/s per m/s of speed at full lock
-STEER_LATERAL_MAX = 9.0 # m/s: lane changes stay readable at top speed
-CENTRIFUGAL = 0.35      # outward drift in curves / znoszenie na zakretach
+STEER_LATERAL = 0.24    # sideways m/s per m/s of speed at full lock
+STEER_LATERAL_MAX = 12.5    # m/s: just enough for the far lanes at top speed
+CENTRIFUGAL = 0.30      # outward drift in curves / znoszenie na zakretach
 WHEEL_MAX_DEG = 110.0   # full lock / pelny skret kierownicy
 STEER_RATE = 4.5        # keys and stick: lock fractions per second
 STEER_RETURN = 5.0      # self-centering when released / powrot do srodka
 GRAB_DISTANCE = 0.35    # m from the wheel centre to grab it / zasieg chwytu
 STICK_DEADZONE = 0.2
 EYE_HEIGHT = 1.2        # seated eye height / oczy osoby siedzacej
+# Desktop only: the picture widens with the speed. In VR the lenses fix the view.
+# Tylko monitor: kadr rozszerza sie z predkoscia. W goglach FOV jest staly.
+FOV_TEXT = 50.0         # deg, vertical, while the text board is shown / z tablica
+FOV_DRIVE = 66.0        # slow drive / wolna jazda
+FOV_FAST = 86.0         # top speed in turbo / pelna predkosc w turbo
+FOV_SECONDS = 0.35      # smooth, never a jump / plynnie, bez skoku
 SEAT_ADJUST = 0.4       # max vertical VR calibration / max korekta wysokosci
 SEED = 1986
 
@@ -187,15 +194,16 @@ CLOSING_AT = 280.0      # no new power-ups, back to cruise, marker 13
 
 # Power-ups and feedback / Power-upy i informacja zwrotna
 POWERUP_POOL = 8
-POWERUP_SPACING = 40.0  # m between power-ups / odstep miedzy krysztalami
-POWERUP_FIRST = 60.0    # m ahead of the car for the first one / pierwszy
+POWERUP_SPACING = 60.0  # m between power-ups / odstep miedzy krysztalami
+POWERUP_FIRST = 80.0    # m ahead of the car for the first one / pierwszy
 POWERUP_SPAWN = 200.0   # m: they appear near the horizon / pojawiaja sie daleko
 POWERUP_FADE = 45.0     # m of fade-in from the horizon colour
-POWERUP_LANES = (-3.75, -1.25, 1.25, 3.75)
+POWERUP_LANES = (-5.1, -1.7, 1.7, 5.1)
+LANE_JUMPS = (1, 5, 5, 1)    # chance of moving 0, 1, 2 or 3 lanes / skoki miedzy pasami
 POWERUP_HEIGHT = 1.1
 POWERUP_SIZE = 0.45
 PICKUP_AHEAD = 2.6      # m: decided at the tip of the hood / rozstrzygniecie
-PICKUP_RADIUS = 1.6     # m sideways tolerance / tolerancja boczna
+PICKUP_RADIUS = 1.15    # m sideways tolerance / tolerancja boczna
 MAGNET_RANGE = 22.0     # m: a crystal in reach leans towards the car / przyciaganie
 SPAWN_FADE = 0.6        # s: nothing pops in, also right after the start
 # Pickup burst: local, no camera shake or time stop. White flashes share one
@@ -223,18 +231,18 @@ ORBS_PER_GAP = 4        # between two crystals / miedzy krysztalami
 ORB_POOL = 34
 ORB_SIZE = 0.17
 ORB_NEAR = 9.0          # m: closer orbs stop growing in view / z bliska nie rosna
-ORB_RADIUS = 1.3        # m sideways tolerance / tolerancja boczna
+ORB_RADIUS = 0.95       # m sideways tolerance / tolerancja boczna
 ORB_FLY_SECONDS = 0.28  # into the bar on the dashboard / lot do paska na desce
 
 # Turbo: full bar = a few seconds of top speed, cars can be smashed
-CHARGE_CRYSTAL = 0.06
-CHARGE_ORB = 0.011
+CHARGE_CRYSTAL = 0.05
+CHARGE_ORB = 0.009
 CHARGE_NEAR = 0.08
 TURBO_SECONDS = 8.0
 TURBO_GRACE = 1.0       # s after turbo without a penalty / ochrona po turbo
-TURBO_RADIUS = 2.6      # m: crystals are easier to collect / latwiejsze zbieranie
-ARCH_COUNT = 7          # neon tunnel in turbo / tunel w turbo
-ARCH_SPACING = 32.0
+TURBO_RADIUS = 1.7      # m: a little easier to collect / troche latwiejsze zbieranie
+ARCH_COUNT = 5          # neon tunnel in turbo / tunel w turbo
+ARCH_SPACING = 50.0
 ARCH_WAVE = 140.0       # m/s: the tunnel lights up from the car outwards
 ARCH_ON_SECONDS = 0.5
 ARCH_OFF_SECONDS = 1.5
@@ -242,17 +250,24 @@ ARCH_LIGHT = 0.42
 BAR_POS = (-0.8, 0.946, 0.602)
 BAR_LENGTH = 1.6
 
-# Traffic: passes at a fixed place of the route, whatever the speed
-# Ruch uliczny: mijanie zawsze w tym samym miejscu trasy
-TRAFFIC_AFTER = 5       # crystals before the first car / najpierw same krysztaly
-TRAFFIC_CHANCE = (0.35, 0.7)    # per gap between crystals, start .. later
+# Traffic: cars cruise at one steady speed and change lanes smoothly
+# Ruch uliczny: auta jada rowno wlasna predkoscia i plynnie zmieniaja pas
+TRAFFIC_AFTER = 4       # crystals before the first car / najpierw same krysztaly
+TRAFFIC_CHANCE = (0.55, 0.9)    # per gap between crystals, start .. later
 TRAFFIC_RAMP = 2500.0   # m until the higher chance / narastanie
-TRAFFIC_RATIO = 0.25    # cars drive at 25 % of the player's speed
-TRAFFIC_SIDE = 7.0      # m/s of lane change / zmiana pasa
-CAR_POOL = 6
+TRAFFIC_GAP = 16.0      # m: never closer to each other / odstep miedzy autami
+CAR_SPEED = 15.0        # m/s (~54 km/h), independent of the player / niezaleznie od gracza
+CAR_SIDE_SPEED = 3.0    # m/s while changing lanes / przy zmianie pasa
+CAR_SIDE_ACCEL = 6.0    # m/s^2: smooth start and end of the manoeuvre
+CAR_LOOK = 36.0         # m: drives around a crystal in its lane / omija krysztal
+CAR_CLEAR = 26.0        # m: not right behind a crystal either / ani tuz za nim
+CAR_HOLD = 1.3          # s before the meeting: no more lane changes / trzyma pas
+CAR_POOL = 10
 CAR_HALF_LENGTH = 1.9
 CAR_HIT = 1.45          # m sideways: collision / zderzenie
+CAR_TURBO_HIT = 1.8     # in turbo the player has to aim at them / trzeba wcelowac
 CAR_NEAR = 2.9          # m sideways: close pass bonus / bonus za bliski przejazd
+KNOCK_SECONDS = 1.3     # a hit car is thrown aside / trafione auto odlatuje
 SMASH_BONUS = 2         # combo for a smashed car / combo za rozbite auto
 
 # Big effects / Duze efekty
@@ -270,10 +285,10 @@ STREAK_TILE = 30.0
 STREAKS_PER_TILE = 14
 STREAK_SPEED = 1.6      # x car speed
 STREAK_LIGHT = 0.5
-RUSH_FROM = 24.0        # m/s: streaks start to show / smugi od tej predkosci
-RUSH_FULL = 50.0
-GATE_COUNT = 8
-GATE_SPACING = 32.0
+RUSH_FROM = 28.0        # m/s: streaks start to show / smugi od tej predkosci
+RUSH_FULL = 60.0
+GATE_COUNT = 5
+GATE_SPACING = 50.0
 NEAR_DIM = (9.0, 45.0)   # m: neon dims on the way past the eyes / przygasa z bliska
 ENERGY_SECONDS = 2.0    # neon gates follow the boost over >= 2 s / plynnie
 COMBO_POS = (-0.52, 0.98, 0.68)
@@ -300,11 +315,11 @@ if GENTLE:
     # Calmer variant if the full speed is uncomfortable / gdy pelna za mocna.
     BASE_SPEED, BOOST_STEP, TURBO_BOOST = 12.0, 2.5, 4.0
     SPEED_UP = TURBO_SPEED_UP = 4.0
-    STREAK_LIGHT = ARCH_LIGHT = 0.0
+    CAR_SPEED, FOV_FAST = 7.0, 74.0
     STREAK_LIGHT, ARCH_COUNT = 0.0, 0
 
 # Scene layout (m) / Uklad sceny
-ROAD_HALF = 5.0
+ROAD_HALF = 7.0
 LATERAL_LIMIT = ROAD_HALF + 2.0
 SLOT_STEP = 8.0         # cross lines rarer = less flicker at speed
 GRID_STEP = 4.0
@@ -314,8 +329,8 @@ GRID_FAR = 170.0
 GRID_HALF = 140.0
 DASH_LENGTH = 3.4
 PROFILE_STEP = 2.0
-PALMS_PER_SIDE = 16
-PALM_SPACING = 16.0
+PALMS_PER_SIDE = 11
+PALM_SPACING = 23.0
 PALM_GAP = 3.5
 PALM_FADE = 45.0
 RECYCLE_BEHIND = 16.0
@@ -674,6 +689,7 @@ class VaporwaveWorld(object):
         self.car_u = 0.0
         self.energy = self.rush = self.turbo = 0.0
         self.clock, self.flash_at = 0.0, -10.0
+        self.fov = 0.0
         viz.clip(0.1, 3000)
         viz.clearcolor(*rgb(SKY_TOP))
         self._build_sky()
@@ -1015,7 +1031,7 @@ class VaporwaveWorld(object):
                 start = -RECYCLE_BEHIND + i * PALM_SPACING + offset + rng.uniform(0, 2)
                 trunk, fronds = self._make_palm(rng.uniform(7.5, 11.0), side * rng.uniform(.3, 1.2))
                 self.palms.append(dict(trunk=trunk, fronds=fronds, start=start, s=start,
-                                       u=side * (ROAD_HALF + PALM_GAP + rng.uniform(0, 2.0)),
+                                       u=side * (ROAD_HALF + PALM_GAP + rng.uniform(0, 5.0)),
                                        fade=-1.0))
 
     def _update_palms(self):
@@ -1037,7 +1053,7 @@ class VaporwaveWorld(object):
 
     # ---- neon gates, glow with the boost / neonowe bramy swieca z doladowaniem ----
     def _build_gates(self):
-        half, top = ROAD_HALF + .9, 5.6
+        half, top = ROAD_HALF + .9, 6.8
         tris = []
         for side in (-1, 1):
             tris.extend(box_triangles((side * half, top * .5, 0.0), (.24, top, .24)))
@@ -1088,7 +1104,7 @@ class VaporwaveWorld(object):
         self.arch_wave = 0.0
         self.arches = []
         for i in range(ARCH_COUNT):
-            start = 40.0 + i * ARCH_SPACING     # halfway between the gates
+            start = 49.0 + i * ARCH_SPACING     # halfway between the gates
             self.arches.append(dict(node=glow_mesh(tris), start=start, s=start, light=0.0,
                                     color=self.gate_neons[(i + 1) % 2]))
 
@@ -1120,7 +1136,7 @@ class VaporwaveWorld(object):
         for i in range(STREAK_TILES):
             tris = []
             for k in range(STREAKS_PER_TILE):
-                x = rng.choice((-1, 1)) * rng.uniform(ROAD_HALF + 2.0, 15.0)
+                x = rng.choice((-1, 1)) * rng.uniform(ROAD_HALF + 2.0, ROAD_HALF + 12.0)
                 y, w = rng.uniform(.4, 8.0), rng.uniform(.02, .045)
                 z0 = rng.uniform(0.0, STREAK_TILE - 8.0)
                 z1 = z0 + rng.uniform(4.0, 8.0)
@@ -1323,6 +1339,21 @@ class VaporwaveWorld(object):
         self.place(self.board_frame, (0, -drop, 0))
         self.place(self.text, (0, TEXT_Y - drop, BOARD_Z - .02))
 
+    # ---- field of view on the monitor / kat widzenia na monitorze ----
+    def set_view(self, dt, speed):
+        """Wider picture at higher speed: the road rushes past faster although
+        the camera does not move. VR is skipped, the headset sets its own view.
+        Szerszy kadr przy wiekszej predkosci; w goglach bez zmian."""
+        if self.mode != 'DESKTOP':
+            return
+        top = BASE_SPEED + MAX_LEVEL * BOOST_STEP + TURBO_BOOST
+        goal = FOV_DRIVE + (FOV_FAST - FOV_DRIVE) * smoothstep(speed / top)
+        goal += (FOV_TEXT - goal) * smoothstep(self.board_level)
+        fov = goal if dt <= 0.0 else self.fov + (goal - self.fov) * (1.0 - math.exp(-dt / FOV_SECONDS))
+        if abs(fov - self.fov) > .005:
+            self.fov = fov
+            viz.fov(fov)
+
     # ---- power-ups: faceted crystals with a glow / krysztaly z poswiata ----
     def _crystal_facets(self):
         # Alternating light and dark faces glitter while the crystal spins.
@@ -1400,9 +1431,9 @@ class VaporwaveWorld(object):
     def show_orb(self, orb, shown):
         orb['node'].visible(shown)
 
-    def place_orb(self, orb, pose, d, spin):
+    def place_orb(self, orb, pose, d, spin, size=1.0):
         self.place(orb['node'], (pose[0], .85, pose[1]), pose[2] + spin)
-        orb['node'].setScale([min(1.0, max(d, 1.0) / ORB_NEAR)] * 3)
+        orb['node'].setScale([max(.01, size * min(1.0, max(d, 1.0) / ORB_NEAR))] * 3)
         fade = self.spawn_fade(orb, d, POWERUP_SPAWN)
         if fade != orb['fade']:
             orb['fade'] = fade
@@ -1439,7 +1470,8 @@ class VaporwaveWorld(object):
         self.cars = []
         for i in range(CAR_POOL):
             car = dict(body=mesh(body, self.car_body), neon=mesh(neon, rgb(DANGER)), active=False,
-                       meet=0.0, u=0.0, safe=0.0, path=0.0, age=0.0, near=9.0, look=None)
+                       s=0.0, u=0.0, vu=0.0, lane=0, side=1, age=0.0, near=9.0,
+                       knock=None, look=None)
             self.show_car(car, False)
             self.cars.append(car)
 
@@ -1449,15 +1481,43 @@ class VaporwaveWorld(object):
 
     def place_car(self, car, pose, d):
         x, z, yaw = pose
+        # The nose points where the car is going / przod w kierunku jazdy.
+        yaw += math.degrees(math.atan2(car['vu'], CAR_SPEED))
         for node in (car['body'], car['neon']):
             self.place(node, (x, 0, z), yaw)
-        fade = self.spawn_fade(car, d, POWERUP_SPAWN * (1.0 - TRAFFIC_RATIO))
+        self._color_car(car, self.spawn_fade(car, d, POWERUP_SPAWN))
+
+    def _color_car(self, car, fade):
         # Red = avoid, cyan = smash it / czerwone omijaj, cyjanowe rozbijaj.
         look = (fade, self.turbo)
         if look != car['look']:
             car['look'] = look
             car['body'].color(mix(self.palm_hidden, self.car_body, fade))
             car['neon'].color(mix(self.palm_hidden, mix(rgb(DANGER), rgb(NEON_CYAN), self.turbo), fade))
+
+    def knock_car(self, car, pos, side, launched):
+        """A hit car flies off (turbo) or spins away over the road (crash),
+        always ahead and to the side, never towards the player's face.
+        Trafione auto wylatuje w gore (turbo) albo odjezdza bokiem, obracajac sie."""
+        car.update(knock=0.0, start=pos, push=(side * 8.0, 8.5, 17.0) if launched else (side * 6.5, 0.0, 9.0),
+                   spin=(side * 200.0, -380.0) if launched else (side * 300.0, 0.0))
+
+    def fly_car(self, car, dt):
+        car['knock'] += dt
+        t = car['knock']
+        if t >= KNOCK_SECONDS:
+            car['knock'] = None
+            self.show_car(car, False)
+            return
+        x0, y0, z0 = car['start']
+        vx, vy, vz = car['push']
+        drag = (1.0 - math.exp(-1.2 * t)) / 1.2
+        tilt = car['spin'][1] * t
+        # Turns around its middle, not around the wheels / obraca sie wokol srodka.
+        y = max(0.0, y0 + vy * t - 6.5 * t * t) + .6 * (1.0 - math.cos(math.radians(tilt)))
+        for node in (car['body'], car['neon']):
+            self.place(node, (x0 + vx * drag, y, z0 + vz * drag), car['spin'][0] * t, tilt)
+        self._color_car(car, 1.0 - smoothstep((t / KNOCK_SECONDS - .45) / .55))
 
     # ---- smashed car / rozbite auto ----
     def _build_wrecks(self):
@@ -2081,7 +2141,7 @@ class PowerUpTrack(object):
             orb.update(active=False, fly=None)
             world.show_orb(orb, False)
         for car in world.cars:
-            car['active'] = False
+            car.update(active=False, knock=None)
             world.show_car(car, False)
 
     def start(self, s):
@@ -2092,13 +2152,15 @@ class PowerUpTrack(object):
         self.spawning = False
 
     def _next_lane(self):
-        # Mostly neighbour lanes, sometimes a longer reach / zwykle sasiedni pas.
-        step = self.rng.choice((-1, -1, 0, 1, 1, 2, -2))
-        self.lane = int(clamp(self.lane + step, 0, len(POWERUP_LANES) - 1))
+        # Often two lanes away, so the player has to move / czesto o dwa pasy.
+        lanes = []
+        for i in range(len(POWERUP_LANES)):
+            lanes.extend([i] * LANE_JUMPS[abs(i - self.lane)])
+        self.lane = self.rng.choice(lanes)
         return POWERUP_LANES[self.lane]
 
     def _spawn(self):
-        """One crystal, the orbs leading to it and sometimes a car beside them."""
+        """One crystal, the orbs leading to it and often a car between them."""
         world = self.world
         free = next((p for p in world.powerups if not p['active']), None)
         if free is None:
@@ -2116,32 +2178,41 @@ class PowerUpTrack(object):
                 orb.update(active=True, s=self.next_s - POWERUP_SPACING * (1.0 - t),
                            u=u0 + (u1 - u0) * smoothstep(t), note=i, age=0.0, fade=-1.0)
                 world.show_orb(orb, True)
-        self._spawn_car(u0, u1)
+        self._spawn_car()
         self.count += 1
         self.next_s += POWERUP_SPACING
         return True
 
-    def _spawn_car(self, u0, u1):
-        # The numbers are always drawn, so the route never depends on the player.
-        chance, pick = self.traffic_rng.random(), self.traffic_rng.random()
+    def _spawn_car(self):
+        # The numbers are always drawn, so crystals and lanes stay the same for all.
+        # Losowane zawsze, wiec pasy sa takie same dla kazdego uczestnika.
+        rng = self.traffic_rng
+        chance, lane, side = rng.random(), rng.randrange(len(POWERUP_LANES)), rng.choice((-1, 1))
         low, high = TRAFFIC_CHANCE
         limit = low + (high - low) * clamp((self.next_s - self.first_s) / TRAFFIC_RAMP, 0.0, 1.0)
         if self.count < TRAFFIC_AFTER or chance > limit:
             return
-        # A lane off the path; usually the neighbouring one, for close passes.
-        # Pas obok szlaku; zwykle sasiedni, zeby przejazd byl bliski.
-        path = (u0 + u1) * .5
-        lanes = [u for u in POWERUP_LANES if u < min(u0, u1) - 2.0 or u > max(u0, u1) + 2.0]
-        lanes.sort(key=lambda u: abs(u - path))
-        car = next((c for c in self.world.cars if not c['active']), None)
-        if not lanes or car is None:
+        cars, s = self.world.cars, self.next_s - POWERUP_SPACING * .5
+        if any(c['active'] and abs(c['s'] - s) < TRAFFIC_GAP for c in cars):
             return
-        u = lanes[0] if pick < .75 else lanes[-1]
-        car.update(active=True, meet=self.next_s - POWERUP_SPACING * .5, u=u, safe=u, path=path,
+        car = next((c for c in cars if not c['active'] and c['knock'] is None), None)
+        if car is None:
+            return
+        car.update(active=True, s=s, u=POWERUP_LANES[lane], vu=0.0, lane=lane, side=side,
                    age=0.0, near=9.0, look=None)
         self.world.show_car(car, True)
 
-    def update(self, dt, s, car_u, speed=0.0, turbo_left=0.0, smashing=False):
+    def _car_lane(self, car):
+        """Keeps its lane and only leaves it in good time for a crystal ahead.
+        Trzyma pas; zmienia go z wyprzedzeniem tylko przed krysztalem."""
+        blocked = [p['u'] for p in self.world.powerups
+                   if p['active'] and -CAR_CLEAR < p['s'] - car['s'] < CAR_LOOK]
+        free = [i for i, u in enumerate(POWERUP_LANES) if u not in blocked]
+        # The nearest one, on a tie to the car's favourite side / najblizszy wolny.
+        return min(free or [car['lane']],
+                   key=lambda i: abs(i - car['lane']) - .1 * car['side'] * (i - car['lane']))
+
+    def update(self, dt, s, car_u, speed=0.0, smashing=False):
         """Move everything, spawn new objects; return events as (name, data):
         pickup pos, miss None, orb note, near side, crash pos, smash pos."""
         events = []
@@ -2151,7 +2222,7 @@ class PowerUpTrack(object):
         self.spin = (self.spin + 170.0 * dt) % 360.0
         self._update_crystals(dt, s, car_u, smashing, events)
         self._update_orbs(dt, s, car_u, smashing, events)
-        self._update_cars(dt, s, car_u, speed, turbo_left, smashing, events)
+        self._update_cars(dt, s, car_u, speed, smashing, events)
         return events
 
     def _update_crystals(self, dt, s, car_u, smashing, events):
@@ -2191,32 +2262,49 @@ class PowerUpTrack(object):
                 orb['active'] = False
                 world.show_orb(orb, False)
             else:
-                world.place_orb(orb, pose, d, self.spin * 2.0)
+                # Shrinks while a car drives over it / chowa sie pod przejezdzajacym autem.
+                cover = min([abs(c['s'] - orb['s']) for c in world.cars
+                             if c['active'] and abs(c['u'] - orb['u']) < 1.3] or [99.0])
+                world.place_orb(orb, pose, d, self.spin * 2.0, smoothstep((cover - 1.8) / 2.5))
 
-    def _update_cars(self, dt, s, car_u, speed, turbo_left, smashing, events):
-        world = self.world
+    def _update_cars(self, dt, s, car_u, speed, smashing, events):
+        world, hit = self.world, CAR_TURBO_HIT if smashing else CAR_HIT
         for car in world.cars:
+            if car['knock'] is not None:
+                world.fly_car(car, dt)
+                continue
             if not car['active']:
                 continue
             car['age'] += dt
-            # Meets the player at car['meet'] at any speed / spotkanie w stalym miejscu.
-            d = (car['meet'] - s) * (1.0 - TRAFFIC_RATIO)
-            reach = (car['meet'] - s) / max(speed, 1.0)
-            goal = car['path'] if turbo_left > reach + .2 else car['safe']
-            car['u'] += clamp(goal - car['u'], -TRAFFIC_SIDE * dt, TRAFFIC_SIDE * dt)
+            d = car['s'] - s
+            # Behind a slower player it brakes too / za wolniejszym graczem tez hamuje.
+            behind = d < -3.0 and abs(car_u - car['u']) < 2.4
+            car['s'] += (min(CAR_SPEED, speed) if behind else CAR_SPEED) * dt
+            d = car['s'] - s
+            # No surprise lane change right in front of the player / bez zajezdzania drogi.
+            if d > max(0.0, speed - CAR_SPEED) * CAR_HOLD:
+                car['lane'] = self._car_lane(car)
+            want = clamp((POWERUP_LANES[car['lane']] - car['u']) * 1.6, -CAR_SIDE_SPEED, CAR_SIDE_SPEED)
+            car['vu'] += clamp(want - car['vu'], -CAR_SIDE_ACCEL * dt, CAR_SIDE_ACCEL * dt)
+            car['u'] += car['vu'] * dt
             pose = world.road_pose(d, car['u'])
             gap = car_u - car['u']
             if -3.0 < d <= PICKUP_AHEAD + CAR_HALF_LENGTH:
                 car['near'] = min(car['near'], abs(gap))
-                if abs(gap) < CAR_HIT:
+                if abs(gap) < hit:
                     car['active'] = False
-                    world.show_car(car, False)
-                    events.append(('smash' if smashing else 'crash', (pose[0], .8, max(pose[1], 4.2))))
+                    side = -1.0 if gap > 0 else 1.0
+                    if d > 2.0:
+                        pos = (pose[0], .8, max(pose[1], 4.2))
+                    else:       # scraped from the side / otarcie bokiem
+                        pos = (side * max(abs(pose[0]), 2.8), .8, max(pose[1], 1.0))
+                    world.knock_car(car, (pos[0], 0.0, pos[2]), side, smashing)
+                    events.append(('smash' if smashing else 'crash', pos))
                     continue
             elif d <= -3.0 and car['near'] < CAR_NEAR:
                 car['near'] = 9.0
                 events.append(('near', -1.0 if gap > 0 else 1.0))
-            if d < -14.0:
+            if d < -14.0 or d > POWERUP_SPAWN + 30.0:
                 car['active'] = False
                 world.show_car(car, False)
                 continue
@@ -2314,6 +2402,7 @@ class Experience(object):
         self.wheel.reset()
         self.world.set_combo(0)
         self.world.set_board(WELCOME_TEXT, True, instant=True)
+        self.world.set_view(0.0, 0.0)
         self.world.calibrate()
 
     def recalibrate(self):
@@ -2505,7 +2594,7 @@ class Experience(object):
         actions = dict(pickup=self._pickup, orb=self._orb, near=self._near,
                        smash=self._smash, crash=self._crash)
         for event, data in self.track.update(dt, self.s, self.car_u, self.speed,
-                                             self.turbo_left, self.smashing()):
+                                             self.smashing()):
             if event == 'miss':
                 self._miss()
             else:
@@ -2516,6 +2605,7 @@ class Experience(object):
         self._update_music(dt)
         rush = smoothstep((self.speed - RUSH_FROM) / (RUSH_FULL - RUSH_FROM))
         self.world.update(dt, self.s, self.car_u, self.energy, rush, self.turbo_fade)
+        self.world.set_view(dt, self.speed)
 
 
 world = VaporwaveWorld(display)
