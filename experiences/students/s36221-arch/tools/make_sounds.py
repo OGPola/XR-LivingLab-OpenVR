@@ -17,6 +17,9 @@ Layers of a pickup / Warstwy dzwieku zebrania:
   whoosh   quiet rising noise, the car speeds up / cichy szum przyspieszenia
   sparkle  tiny notes when the sparks reach the combo counter (left side)
   room     small stereo reverb / maly poglos
+Other sounds: orb ticks, turbo riser, smashed car, crash, close pass.
+Pozostale: kulki, start turbo, rozbite auto, zderzenie, bliski przejazd.
+Music is made by make_music.py / muzyke robi make_music.py.
 """
 import array
 import math
@@ -28,6 +31,7 @@ import wave
 RATE = 44100
 PEAK = 0.32             # moderate level / umiarkowana glosnosc
 PEAK_LOST = 0.2         # losing the combo is quieter / utrata combo jest cichsza
+PEAK_ORB = 0.13         # several per second, so quiet / kilka na sekunde, wiec cicho
 OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'audio')
 
 ROOT = 349.23           # Hz (F4), well below the harsh range / bez piskow
@@ -186,19 +190,21 @@ def pickup(level):
 def milestone(size):
     """Every 5th combo: a wide rising major-ninth chord / szeroki akord."""
     rng = random.Random(100 + size)
-    base = (0, 2, 5)[size - 1]
+    # Chord tones in F major, so they fit the music / akordy w tonacji muzyki.
+    chord = ((0, 4, 7, 11, 14, 19, 24), (5, 9, 12, 16, 19, 24, 26), (7, 11, 14, 19, 21, 24, 28))[size - 1]
+    base = chord[0]
     track = Track(1.75)
     track.add(thump(190, 48, .12), 0.0, .95)
     track.add(tick(rng), 0.0, .25)
-    for i, up in enumerate((0, 4, 7, 11, 14, 19, 24)):
+    for i, note in enumerate(chord):
         for cents, pan in ((-7, -.7), (7, .7)):
-            track.add(bell(hz(base + up), 1.0, .30, 2.4, cents), .042 * i, .24, pan)
-    for up, pan in ((-12, 0.0), (-5, -.4), (4, .4), (11, 0.0)):
-        track.add(bell(hz(base + up), 1.5, .6, .5), 0.0, .17, pan)
+            track.add(bell(hz(note), 1.0, .30, 2.4, cents), .042 * i, .24, pan)
+    for note, pan in ((base - 12, 0.0), (chord[2] - 12, -.4), (chord[1], .4), (chord[3], 0.0)):
+        track.add(bell(hz(note), 1.5, .6, .5), 0.0, .17, pan)
     track.add(whoosh(rng, .7, 250, 3200), .02, .36)
     for i in range(10):
-        note = base + PENTATONIC[i % 5] + (24 if i < 5 else 31)
-        track.add(bell(hz(min(note, 36)), .2, .06, .5), .50 + .035 * i, .14, -.6 + .05 * i)
+        note = PENTATONIC[(i + size) % 5] + (24 if i < 5 else 36)
+        track.add(bell(hz(min(note, 38)), .2, .06, .5), .50 + .035 * i, .14, -.6 + .05 * i)
     return finish(track, .6, .5)
 
 
@@ -219,6 +225,76 @@ def combo_lost():
     return finish(track, .35, .2)
 
 
+def noise_burst(rng, seconds, high, low, decay):
+    """Low-passed noise that gets darker: an explosion / wybuch."""
+    out, a, b = [], 0.0, 0.0
+    for i in range(int(RATE * seconds)):
+        t = i / float(RATE)
+        g = 1.0 - math.exp(-TAU * (low + (high - low) * math.exp(-t / (decay * .5))) / RATE)
+        a += g * (rng.uniform(-1, 1) - a)
+        b += g * (a - b)
+        out.append(b * math.exp(-t / decay) * min(1.0, t / .002))
+    return out
+
+
+def orb(index):
+    """Tiny pluck; four in a row climb to the next crystal / cztery w gore."""
+    track = Track(.22)
+    note = (12, 14, 16, 19)[index - 1]
+    track.add(bell(hz(note), .2, .05, 1.1), 0.0, .5, -.25 + .1 * index)
+    track.add(bell(hz(note + 12), .12, .025, .6), 0.0, .2, .2)
+    return finish(track, .15, .06)
+
+
+def turbo():
+    """Impact, rising chord and a long whoosh / uderzenie, akord i swist."""
+    rng = random.Random(77)
+    track = Track(2.0)
+    track.add(thump(210, 40, .22), 0.0, 1.1)
+    track.add(noise_burst(rng, .9, 5000, 300, .25), 0.0, .9)
+    track.add(whoosh(rng, 1.5, 220, 5200), .05, .9)
+    for i, note in enumerate((-12, -5, 0, 4, 7, 12, 16, 19, 24, 28)):
+        for cents, pan in ((-9, -.8), (9, .8)):
+            track.add(bell(hz(note), 1.2, .38, 2.8, cents), .035 * i, .22, pan)
+    return finish(track, .6, .6)
+
+
+def smash():
+    """A car breaks into pieces: boom, crunch, falling glass / rozbite auto."""
+    rng = random.Random(88)
+    track = Track(1.3)
+    track.add(thump(230, 38, .16), 0.0, 1.2)
+    track.add(noise_burst(rng, .7, 7000, 250, .14), 0.0, 1.5)
+    track.add(tick(rng, .02), 0.0, .9)
+    for i in range(16):
+        at = .05 + .6 * rng.random() ** 1.5
+        track.add(bell(hz(rng.choice((24, 26, 28, 31, 33, 36))), .2, .045, 1.8),
+                  at, .16 * (1.0 - at), rng.uniform(-.9, .9))
+    for note, pan in ((0, -.4), (7, .4), (12, 0.0)):
+        track.add(bell(hz(note), .9, .25, 2.2), .02, .28, pan)
+    return finish(track, .5, .4)
+
+
+def crash():
+    """Collision outside turbo: dull, no bright notes / gluche zderzenie."""
+    rng = random.Random(99)
+    track = Track(.9)
+    track.add(thump(150, 36, .14), 0.0, 1.2)
+    track.add(noise_burst(rng, .6, 2600, 160, .12), 0.0, 1.5)
+    return finish(track, .35, .3)
+
+
+def near():
+    """Air rushing past / swist powietrza przy mijaniu."""
+    rng = random.Random(55)
+    track = Track(.55)
+    for low, high, pan in ((2600, 500, -.5), (3000, 600, .5)):
+        track.add(whoosh(rng, .42, low, high), 0.0, 1.0, pan)
+    track.add(bell(hz(19), .3, .08, .8), .03, .3)
+    track.add(bell(hz(24), .3, .08, .8), .09, .3)
+    return finish(track, .3, .12)
+
+
 if __name__ == '__main__':
     if not os.path.isdir(OUT_DIR):
         os.makedirs(OUT_DIR)
@@ -227,3 +303,9 @@ if __name__ == '__main__':
     for number in (1, 2, 3):
         write('milestone_%d.wav' % number, milestone(number))
     write('combo_lost.wav', combo_lost(), PEAK_LOST)
+    for number in (1, 2, 3, 4):
+        write('orb_%d.wav' % number, orb(number), PEAK_ORB)
+    write('turbo.wav', turbo())
+    write('smash.wav', smash())
+    write('crash.wav', crash(), .26)
+    write('near.wav', near(), .2)
