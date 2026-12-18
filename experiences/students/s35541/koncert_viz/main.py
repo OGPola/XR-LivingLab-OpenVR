@@ -7,6 +7,16 @@ import viz
 import vizact
 import vizinput
 import vizfx
+import vizshape
+import time
+
+FILE_OPENED_AT = time.monotonic()
+
+MARKER_MODE = 'OFF'     # 'OFF', 'TTL', 'NDT'
+TTL_PORT = None         # Verified LPT I/O address / Sprawdzony adres LPT
+TTL_PULSE_SECONDS = 0.2 # Pulse width / Szerokosc impulsu
+TTL_GAP_SECONDS = 0.05  # Zero interval / Przerwa w stanie 0
+SESSION_SECONDS = 300
 
 def start_display():
     choice = vizinput.choose('Display mode / Tryb wyswietlania',
@@ -407,9 +417,601 @@ vizact.onkeydown('2', toggle_lights_key)
 vizact.onkeydown('-', change_volume_key, -0.1)
 vizact.onkeydown('=', change_volume_key, 0.1)
 
+# --- OPIS DOSWIADCZENIA I INSTRUKCJA NA POCZATKU ---
+INTRO_TITLE = 'Opis doswiadczenia i instrukcja'
+
+INTRO_TEXT_DESKTOP = (
+    'OPIS DOSWIADCZENIA:\n'
+    'Znajdujesz sie w wirtualnej sali koncertowej.\n'
+    'W trakcie sesji pojawia sie bodzce: tlum publicznosci (ruch i dzwiek),\n'
+    'dynamiczne swiatla scenowe oraz muzyka koncertowa.\n'
+    'Mozesz swobodnie obserwowac scene i regulowac natezenie bodzcow.\n\n'
+    'INSTRUKCJA PRZEBYWANIA W PRZESTRZENI:\n'
+    '- Rozgladanie sie: klawisze strzalek (HOME resetuje widok).\n'
+    '- Panel bodzcow (lewy gorny rog) lub klawisze: 1 = tlum, 2 = swiatla,\n'
+    '  - / = = glosnosc muzyki.\n'
+    '- W kazdej chwili mozesz zakonczyc sesje (E) lub wyjsc (ESC).\n'
+    '- Jesli poczujesz dyskomfort, zmeczenie oczu lub zawroty glowy,\n'
+    '  natychmiast przerwij badanie i zglos to prowadzacemu.\n\n'
+    'Kliknij przycisk ponizej lub nacisnij ENTER, aby rozpoczac.'
+)
+
+INTRO_TEXT_VR = (
+    'OPIS DOSWIADCZENIA\n'
+    'Znajdujesz sie w wirtualnej sali koncertowej.\n'
+    'W trakcie sesji wlacza sie tlum, swiatla scenowe i muzyka.\n\n'
+    'INSTRUKCJA PRZEBYWANIA W PRZESTRZENI\n'
+    '- Rozgladaj sie naturalnie, poruszajac glowa.\n'
+    '- Pozostan w bezpiecznej strefie wyznaczonej przez prowadzacego.\n'
+    '- W razie dyskomfortu lub zawrotow glowy zamknij oczy,\n'
+    '  unies reke i poinformuj prowadzacego - natychmiast przerwiemy sesje.\n\n'
+    'Aby rozpoczac: nacisnij przycisk A na kontrolerze\n'
+    '(lub prowadzacy nacisnie ENTER).'
+)
+
+intro_visible = True
+# Zmien na False, jesli sesja ma startowac bez tlumu i swiatel (do recznego wlaczenia)
+START_STIMULI_ON_BEGIN = True
+
+intro_panel = None
+btn_start = None
+vr_intro_group = None
+
+def place_vr_intro():
+    """Ustawia tablice z instrukcja 1.9 m przed aktualnym widokiem w VR."""
+    if vr_intro_group is None:
+        return
+    pos = viz.MainView.getPosition()
+    yaw_deg = viz.MainView.getEuler()[0]
+    rad = math.radians(yaw_deg)
+    dist = 1.9
+    vr_intro_group.setPosition([
+        pos[0] + math.sin(rad) * dist,
+        pos[1],
+        pos[2] + math.cos(rad) * dist,
+    ])
+    vr_intro_group.setEuler([yaw_deg, 0, 0])
+
+def set_intro_visible(visible):
+    global intro_visible
+    intro_visible = bool(visible)
+    vis = viz.ON if intro_visible else viz.OFF
+
+    if intro_panel is not None:
+        intro_panel.visible(vis)
+    if vr_intro_group is not None:
+        vr_intro_group.visible(vis)
+        if intro_visible:
+            place_vr_intro()
+
+    if mode == 'DESKTOP':
+        ui_panel.visible(viz.OFF if intro_visible else viz.ON)
+    else:
+        ui_panel.visible(viz.OFF)
+
+def pause_stimuli_for_intro():
+    """Wycisza bodzce i zostawia spokojne oswietlenie na czas czytania instrukcji."""
+    set_crowd_enabled(False, send_marker=False)
+    set_lights_enabled(False, send_marker=False)
+    if music_audio:
+        music_audio.stop()
+    cb_crowd.set(viz.OFF)
+    cb_lights.set(viz.OFF)
+
+def begin_experience(call_start=True):
+    """Zamyka ekran powitalny, uruchamia bodzce i synchronizuje marker START."""
+    if not intro_visible:
+        return
+    set_intro_visible(False)
+
+    if START_STIMULI_ON_BEGIN:
+        cb_crowd.set(viz.ON)
+        set_crowd_enabled(True, send_marker=False)
+        cb_lights.set(viz.ON)
+        set_lights_enabled(True, send_marker=False)
+        if music_audio:
+            music_audio.play()
+
+    if call_start and 'start' in globals() and globals()['started'] is None:
+        globals()['start']()
+
+# Budowa ekranu powitalnego zaleznie od trybu
+if mode == 'VR':
+    vr_intro_group = viz.addGroup()
+
+    vr_bg = vizshape.addQuad(size=[2.25, 1.35], parent=vr_intro_group)
+    vr_bg.color([0.04, 0.05, 0.09])
+    vr_bg.alpha(0.90)
+    vr_bg.disable(viz.LIGHTING)
+    vr_bg.disable(viz.CULL_FACE)
+
+    vr_title = viz.addText(INTRO_TITLE.upper(), parent=vr_intro_group)
+    vr_title.setPosition([0, 0.50, -0.02])
+    vr_title.fontSize(0.062)
+    vr_title.color([0.45, 0.85, 1.0])
+    vr_title.alignment(viz.ALIGN_CENTER_CENTER)
+    vr_title.disable(viz.LIGHTING)
+
+    vr_body = viz.addText(INTRO_TEXT_VR, parent=vr_intro_group)
+    vr_body.setPosition([0, -0.06, -0.02])
+    vr_body.fontSize(0.045)
+    vr_body.color([0.95, 0.96, 0.98])
+    vr_body.alignment(viz.ALIGN_CENTER_CENTER)
+    vr_body.disable(viz.LIGHTING)
+
+    place_vr_intro()
+    # Ponowne ustawienie po chwili, gdy sledzenie OpenXR sie ustabilizuje
+    vizact.ontimer2(0.4, 0, place_vr_intro)
+else:
+    intro_panel = vizinfo.InfoPanel(
+        INTRO_TEXT_DESKTOP,
+        title=INTRO_TITLE,
+        align=viz.ALIGN_CENTER,
+        icon=False,
+    )
+    intro_panel.addSeparator()
+    btn_start = intro_panel.addItem(
+        viz.addButtonLabel('Rozpocznij doswiadczenie'),
+        align=viz.ALIGN_CENTER,
+    )
+    vizact.onbuttondown(btn_start, begin_experience, True)
+
+# Na starcie wstrzymujemy bodzce i pokazujemy instrukcje
+pause_stimuli_for_intro()
+set_intro_visible(True)
+
+# Opcjonalnie: klawisz I pozwala ponownie wyswietlic/ukryc instrukcje
+vizact.onkeydown('i', lambda: set_intro_visible(not intro_visible))
+
+# --- PANEL STEROWANIA 3D DLA VR (OpenXR) ---
+VR_PANEL_W = 1.18
+VR_PANEL_H = 0.94
+VR_VOL_BAR_W = 0.66
+VR_VOL_BAR_X0 = -VR_VOL_BAR_W / 2.0
+
+vr_panel_group = None
+vr_panel_pos = [0.0, 1.43, 1.85]
+vr_panel_yaw = 0.0
+vr_panel_visible = False
+vr_panel_shown_once = False
+vr_panel_was_intro = True
+
+vr_hovered_id = None
+vr_hovered_x = 0.0
+vr_ui_cache = None
+
+vr_ray_pivot = None
+vr_ray_beam = None
+vr_hit_dot = None
+
+vr_btn_nodes = {}      # id -> {'bg': node, 'label': text_node, 'rect': (xmin, xmax, ymin, ymax)}
+vr_timer_text = None
+vr_vol_label = None
+vr_vol_fill = None
+
+vr_opt_toggle_btn = None
+vr_opt_toggle_prev = None
+vr_opt_toggle_failed = False
+
+def format_mmss(seconds):
+    sec_int = max(0, int(math.ceil(seconds)))
+    return f'{sec_int // 60:02d}:{sec_int % 60:02d}'
+
+def place_vr_panel(yaw_offset_deg=0.0, dist=1.85, height_offset=-0.12):
+    """Ustawia panel VR przed uzytkownikiem (lub z boku sceny dla yaw_offset_deg != 0)."""
+    global vr_panel_pos, vr_panel_yaw
+    if vr_panel_group is None:
+        return
+    pos = viz.MainView.getPosition()
+    vr_panel_yaw = viz.MainView.getEuler()[0] + yaw_offset_deg
+    rad = math.radians(vr_panel_yaw)
+    vr_panel_pos = [
+        pos[0] + math.sin(rad) * dist,
+        pos[1] + height_offset,
+        pos[2] + math.cos(rad) * dist,
+    ]
+    vr_panel_group.setPosition(vr_panel_pos)
+    vr_panel_group.setEuler([vr_panel_yaw, 0, 0])
+
+def set_vr_panel_visible(visible, recenter=False):
+    global vr_panel_visible
+    if mode != 'VR' or vr_panel_group is None:
+        return
+    vr_panel_visible = bool(visible)
+    if vr_panel_visible and recenter:
+        place_vr_panel(yaw_offset_deg=0.0, dist=1.85, height_offset=-0.12)
+    show = vr_panel_visible and not globals().get('intro_visible', False)
+    vr_panel_group.visible(viz.ON if show else viz.OFF)
+    if not show:
+        if vr_ray_pivot is not None:
+            vr_ray_pivot.visible(viz.OFF)
+        if vr_hit_dot is not None:
+            vr_hit_dot.visible(viz.OFF)
+
+def toggle_vr_panel():
+    if mode != 'VR' or globals().get('intro_visible', False):
+        return
+    set_vr_panel_visible(not vr_panel_visible, recenter=True)
+
+def _add_vr_button(btn_id, cx, cy, w, h, label, font_size=0.036, color=None):
+    bg = vizshape.addQuad(size=[w, h], parent=vr_panel_group)
+    bg.setPosition([cx, cy, -0.015])
+    bg.color(color if color is not None else [0.18, 0.24, 0.36])
+    bg.alpha(0.95)
+    bg.disable(viz.LIGHTING)
+    bg.disable(viz.CULL_FACE)
+
+    txt = viz.addText(label, parent=vr_panel_group)
+    txt.setPosition([cx, cy, -0.028])
+    txt.fontSize(font_size)
+    txt.color([0.96, 0.97, 0.99])
+    txt.alignment(viz.ALIGN_CENTER_CENTER)
+    txt.disable(viz.LIGHTING)
+
+    vr_btn_nodes[btn_id] = {
+        'bg': bg,
+        'label': txt,
+        'rect': (cx - w / 2.0, cx + w / 2.0, cy - h / 2.0, cy + h / 2.0),
+    }
+
+def _get_vr_ray():
+    """Zwraca (origin, dir_unit, is_controller_ray) dla prawego kontrolera lub wzroku."""
+    xr = display[1]
+    if xr is not None:
+        try:
+            right = xr.getRightHand()
+            if right is not None:
+                pos = right.getPosition()
+                eul = right.getEuler()
+                if pos is not None and eul is not None and len(pos) == 3 and len(eul) == 3:
+                    ry, rp = math.radians(eul[0]), math.radians(eul[1])
+                    d = [math.sin(ry) * math.cos(rp), -math.sin(rp), math.cos(ry) * math.cos(rp)]
+                    return pos, d, eul, True
+        except Exception:
+            pass
+    pos = viz.MainView.getPosition()
+    eul = viz.MainView.getEuler()
+    ry, rp = math.radians(eul[0]), math.radians(eul[1])
+    d = [math.sin(ry) * math.cos(rp), -math.sin(rp), math.cos(ry) * math.cos(rp)]
+    return pos, d, eul, False
+
+def update_vr_panel_ray():
+    global vr_hovered_id, vr_hovered_x
+    vr_hovered_id = None
+    if mode != 'VR' or vr_panel_group is None:
+        return
+    show = vr_panel_visible and not globals().get('intro_visible', False) and not globals().get('closing', False)
+    if not show:
+        if vr_ray_pivot is not None:
+            vr_ray_pivot.visible(viz.OFF)
+        if vr_hit_dot is not None:
+            vr_hit_dot.visible(viz.OFF)
+        return
+
+    origin, direction, eul, is_ctrl = _get_vr_ray()
+    d_len = math.sqrt(direction[0] ** 2 + direction[1] ** 2 + direction[2] ** 2)
+    if d_len < 1e-6:
+        return
+    dx, dy, dz = direction[0] / d_len, direction[1] / d_len, direction[2] / d_len
+
+    # Przeciecie promienia z plaszczyzna panelu w ukladzie lokalnym
+    rad = math.radians(vr_panel_yaw)
+    fwd_x, fwd_z = math.sin(rad), math.cos(rad)
+    right_x, right_z = math.cos(rad), -math.sin(rad)
+
+    rel_x = origin[0] - vr_panel_pos[0]
+    rel_y = origin[1] - vr_panel_pos[1]
+    rel_z = origin[2] - vr_panel_pos[2]
+
+    z_loc = rel_x * fwd_x + rel_z * fwd_z
+    dir_z = dx * fwd_x + dz * fwd_z
+
+    hit_panel = False
+    beam_len = 2.6
+    hx = hy = 0.0
+    if dir_z > 1e-4:
+        t = -z_loc / dir_z
+        if 0.05 < t < 6.0:
+            x_loc = rel_x * right_x + rel_z * right_z
+            hx = x_loc + t * (dx * right_x + dz * right_z)
+            hy = rel_y + t * dy
+            if (-VR_PANEL_W / 2.0 - 0.05 <= hx <= VR_PANEL_W / 2.0 + 0.05 and
+                    -VR_PANEL_H / 2.0 - 0.05 <= hy <= VR_PANEL_H / 2.0 + 0.05):
+                hit_panel = True
+                beam_len = t
+                for btn_id, info in vr_btn_nodes.items():
+                    x0, x1, y0, y1 = info['rect']
+                    if x0 <= hx <= x1 and y0 <= hy <= y1:
+                        vr_hovered_id = btn_id
+                        vr_hovered_x = hx
+                        break
+
+    # Promien widoczny przy kontrolerze; w trybie wzroku pokazujemy tylko kropke na panelu
+    if vr_ray_pivot is not None and vr_ray_beam is not None:
+        if is_ctrl:
+            vr_ray_pivot.visible(viz.ON)
+            vr_ray_pivot.setPosition(origin)
+            vr_ray_pivot.setEuler([eul[0], eul[1], 0])
+            vr_ray_beam.setScale([1.0, 1.0, beam_len])
+            vr_ray_beam.setPosition([0.0, 0.0, beam_len * 0.5])
+            vr_ray_beam.color([0.2, 0.95, 1.0] if vr_hovered_id else [0.55, 0.72, 0.9])
+        else:
+            vr_ray_pivot.visible(viz.OFF)
+
+    if vr_hit_dot is not None:
+        if hit_panel:
+            vr_hit_dot.visible(viz.ON)
+            vr_hit_dot.setPosition([hx, hy, -0.038])
+            vr_hit_dot.color([1.0, 0.85, 0.2] if vr_hovered_id else [0.3, 0.9, 1.0])
+        else:
+            vr_hit_dot.visible(viz.OFF)
+
+def refresh_vr_panel_visuals():
+    global vr_ui_cache
+    if mode != 'VR' or vr_panel_group is None:
+        return
+    rem_sec = int(math.ceil(globals()['get_remaining_seconds']())) if 'get_remaining_seconds' in globals() else 0
+    vol_pct = int(round(music_volume * 100))
+    cache_key = (crowd_enabled, lights_enabled, vol_pct, vr_hovered_id, rem_sec)
+    if cache_key == vr_ui_cache:
+        return
+    vr_ui_cache = cache_key
+
+    if vr_timer_text is not None:
+        if 'get_remaining_seconds' in globals():
+            vr_timer_text.message(f'Pozostaly czas: {format_mmss(rem_sec)}')
+            vr_timer_text.color([1.0, 0.45, 0.35] if rem_sec <= 60 else [0.78, 0.86, 0.95])
+        else:
+            vr_timer_text.message('Sterowanie srodowiskiem')
+
+    # 1. Tlum
+    b_crowd = vr_btn_nodes['crowd']
+    b_crowd['label'].message('1. Tlum (ruch + dzwiek): WL.' if crowd_enabled else '1. Tlum (ruch + dzwiek): WYL.')
+    if crowd_enabled:
+        b_crowd['bg'].color([0.22, 0.66, 0.38] if vr_hovered_id == 'crowd' else [0.14, 0.52, 0.28])
+    else:
+        b_crowd['bg'].color([0.42, 0.28, 0.32] if vr_hovered_id == 'crowd' else [0.28, 0.20, 0.22])
+
+    # 2. Swiatla
+    b_lights = vr_btn_nodes['lights']
+    b_lights['label'].message('2. Swiatla scenowe: WL.' if lights_enabled else '2. Swiatla scenowe: WYL.')
+    if lights_enabled:
+        b_lights['bg'].color([0.22, 0.66, 0.38] if vr_hovered_id == 'lights' else [0.14, 0.52, 0.28])
+    else:
+        b_lights['bg'].color([0.42, 0.28, 0.32] if vr_hovered_id == 'lights' else [0.28, 0.20, 0.22])
+
+    # 3. Muzyka + pasek glosnosci
+    vr_vol_label.message(f'3. Glosnosc muzyki: {vol_pct}%')
+    vr_btn_nodes['vol_bar']['bg'].color([0.22, 0.28, 0.42] if vr_hovered_id == 'vol_bar' else [0.12, 0.15, 0.22])
+    frac = max(0.0, min(1.0, music_volume))
+    if frac > 0.005:
+        vr_vol_fill.visible(viz.ON)
+        vr_vol_fill.setScale([frac, 1.0, 1.0])
+        vr_vol_fill.setPosition([VR_VOL_BAR_X0 + (VR_VOL_BAR_W * frac) * 0.5, -0.155, -0.022])
+    else:
+        vr_vol_fill.visible(viz.OFF)
+
+    # Pozostale przyciski
+    for bid, base_col, hov_col in (
+        ('vol_down', [0.18, 0.24, 0.36], [0.28, 0.44, 0.66]),
+        ('vol_up',   [0.18, 0.24, 0.36], [0.28, 0.44, 0.66]),
+        ('test',     [0.18, 0.24, 0.36], [0.28, 0.44, 0.66]),
+        ('hide',     [0.18, 0.24, 0.36], [0.28, 0.44, 0.66]),
+        ('end',      [0.50, 0.16, 0.16], [0.72, 0.24, 0.24]),
+    ):
+        vr_btn_nodes[bid]['bg'].color(hov_col if vr_hovered_id == bid else base_col)
+
+def _poll_optional_vr_panel_button():
+    """Bezpiecznie obsluguje opcjonalny przycisk pokazania/ukrycia panelu na prawym kontrolerze."""
+    global vr_opt_toggle_prev, vr_opt_toggle_failed
+    if mode != 'VR' or vr_opt_toggle_btn is None or vr_opt_toggle_failed:
+        return
+    xr, client = display[1], display[2]
+    try:
+        if client.getSessionState() != xr.SESSION_STATE_FOCUSED:
+            vr_opt_toggle_prev = None
+            return
+        right = xr.getRightHand()
+        if right is None:
+            vr_opt_toggle_prev = None
+            return
+        pressed = bool(right.getInputState(getattr(xr, vr_opt_toggle_btn)))
+    except Exception as exc:
+        vr_opt_toggle_failed = True
+        print(f'Opcjonalny przycisk panelu ({vr_opt_toggle_btn}) niedostepny - uzyj klawisza P: {exc}')
+        return
+    prev = vr_opt_toggle_prev
+    vr_opt_toggle_prev = pressed
+    if prev is not None and pressed and not prev:
+        toggle_vr_panel()
+
+def on_vr_trigger():
+    """Klikniecie w panel VR lub (poza panelem) standardowy marker TEST."""
+    if globals().get('closing', False):
+        return
+    if mode == 'VR' and vr_panel_visible and not globals().get('intro_visible', False):
+        update_vr_panel_ray()
+        if vr_hovered_id == 'crowd':
+            new_state = not crowd_enabled
+            cb_crowd.set(viz.ON if new_state else viz.OFF)
+            set_crowd_enabled(new_state)
+            return
+        elif vr_hovered_id == 'lights':
+            new_state = not lights_enabled
+            cb_lights.set(viz.ON if new_state else viz.OFF)
+            set_lights_enabled(new_state)
+            return
+        elif vr_hovered_id == 'vol_down':
+            new_vol = max(0.0, round((music_volume - 0.1) * 100) / 100.0)
+            sl_music.set(new_vol)
+            set_music_volume(new_vol)
+            return
+        elif vr_hovered_id == 'vol_up':
+            new_vol = min(1.0, round((music_volume + 0.1) * 100) / 100.0)
+            sl_music.set(new_vol)
+            set_music_volume(new_vol)
+            return
+        elif vr_hovered_id == 'vol_bar':
+            frac = max(0.0, min(1.0, (vr_hovered_x - VR_VOL_BAR_X0) / VR_VOL_BAR_W))
+            new_vol = round(frac * 20.0) / 20.0  # skok co 5%
+            sl_music.set(new_vol)
+            set_music_volume(new_vol)
+            return
+        elif vr_hovered_id == 'test':
+            if 'test_marker' in globals():
+                test_marker()
+            return
+        elif vr_hovered_id == 'hide':
+            set_vr_panel_visible(False)
+            return
+        elif vr_hovered_id == 'end':
+            if 'end' in globals():
+                end()
+            return
+    if 'test_marker' in globals():
+        test_marker()
+
+def update_vr_panel():
+    global vr_panel_was_intro, vr_panel_shown_once
+    if mode != 'VR' or vr_panel_group is None:
+        return
+    if globals().get('closing', False):
+        vr_panel_group.visible(viz.OFF)
+        if vr_ray_pivot is not None:
+            vr_ray_pivot.visible(viz.OFF)
+        if vr_hit_dot is not None:
+            vr_hit_dot.visible(viz.OFF)
+        return
+
+    is_intro = globals().get('intro_visible', False)
+    if is_intro:
+        vr_panel_group.visible(viz.OFF)
+        if vr_ray_pivot is not None:
+            vr_ray_pivot.visible(viz.OFF)
+        if vr_hit_dot is not None:
+            vr_hit_dot.visible(viz.OFF)
+        vr_panel_was_intro = True
+        return
+
+    # Po zamknieciu instrukcji pokaz panel z prawej strony, zeby nie zaslanial sceny
+    if vr_panel_was_intro:
+        vr_panel_was_intro = False
+        if not vr_panel_shown_once:
+            vr_panel_shown_once = True
+            place_vr_panel(yaw_offset_deg=32.0, dist=1.85, height_offset=-0.12)
+            set_vr_panel_visible(True)
+        else:
+            vr_panel_group.visible(viz.ON if vr_panel_visible else viz.OFF)
+
+    _poll_optional_vr_panel_button()
+    update_vr_panel_ray()
+    refresh_vr_panel_visuals()
+
+# Budowa panelu 3D wylacznie w trybie VR
+if mode == 'VR':
+    vr_panel_group = viz.addGroup()
+    vr_panel_group.visible(viz.OFF)
+
+    vr_panel_bg = vizshape.addQuad(size=[VR_PANEL_W, VR_PANEL_H], parent=vr_panel_group)
+    vr_panel_bg.color([0.04, 0.05, 0.09])
+    vr_panel_bg.alpha(0.90)
+    vr_panel_bg.disable(viz.LIGHTING)
+    vr_panel_bg.disable(viz.CULL_FACE)
+
+    vr_panel_title = viz.addText('PANEL STEROWANIA VR', parent=vr_panel_group)
+    vr_panel_title.setPosition([0, 0.39, -0.025])
+    vr_panel_title.fontSize(0.050)
+    vr_panel_title.color([0.45, 0.85, 1.0])
+    vr_panel_title.alignment(viz.ALIGN_CENTER_CENTER)
+    vr_panel_title.disable(viz.LIGHTING)
+
+    vr_timer_text = viz.addText('Pozostaly czas: 05:00', parent=vr_panel_group)
+    vr_timer_text.setPosition([0, 0.325, -0.025])
+    vr_timer_text.fontSize(0.033)
+    vr_timer_text.color([0.78, 0.86, 0.95])
+    vr_timer_text.alignment(viz.ALIGN_CENTER_CENTER)
+    vr_timer_text.disable(viz.LIGHTING)
+
+    _add_vr_button('crowd',  0.0, 0.205, 1.04, 0.13, '1. Tlum (ruch + dzwiek): WL.', font_size=0.041)
+    _add_vr_button('lights', 0.0, 0.050, 1.04, 0.13, '2. Swiatla scenowe: WL.', font_size=0.041)
+
+    vr_vol_label = viz.addText('3. Glosnosc muzyki: 70%', parent=vr_panel_group)
+    vr_vol_label.setPosition([0, -0.06, -0.025])
+    vr_vol_label.fontSize(0.038)
+    vr_vol_label.color([0.94, 0.95, 0.98])
+    vr_vol_label.alignment(viz.ALIGN_CENTER_CENTER)
+    vr_vol_label.disable(viz.LIGHTING)
+
+    _add_vr_button('vol_down', -0.44, -0.155, 0.16, 0.11, '-', font_size=0.058)
+    _add_vr_button('vol_up',    0.44, -0.155, 0.16, 0.11, '+', font_size=0.058)
+
+    # Klikalny pasek glosnosci
+    vol_track = vizshape.addQuad(size=[VR_VOL_BAR_W, 0.08], parent=vr_panel_group)
+    vol_track.setPosition([0.0, -0.155, -0.015])
+    vol_track.color([0.12, 0.15, 0.22])
+    vol_track.alpha(0.95)
+    vol_track.disable(viz.LIGHTING)
+    vol_track.disable(viz.CULL_FACE)
+    vr_btn_nodes['vol_bar'] = {
+        'bg': vol_track,
+        'label': None,
+        'rect': (VR_VOL_BAR_X0, VR_VOL_BAR_X0 + VR_VOL_BAR_W, -0.21, -0.10),
+    }
+
+    vr_vol_fill = vizshape.addQuad(size=[VR_VOL_BAR_W, 0.08], parent=vr_panel_group)
+    vr_vol_fill.setPosition([0.0, -0.155, -0.022])
+    vr_vol_fill.color([0.25, 0.78, 1.0])
+    vr_vol_fill.disable(viz.LIGHTING)
+    vr_vol_fill.disable(viz.CULL_FACE)
+
+    _add_vr_button('test', -0.36, -0.325, 0.32, 0.11, 'TEST (marker)', font_size=0.031)
+    _add_vr_button('hide',  0.00, -0.325, 0.32, 0.11, 'Ukryj panel', font_size=0.031)
+    _add_vr_button('end',   0.36, -0.325, 0.32, 0.11, 'Koniec sesji', font_size=0.031, color=[0.50, 0.16, 0.16])
+
+    vr_hint = viz.addText('Celuj kontrolerem + TRIGGER | P: pokaz/ukryj panel', parent=vr_panel_group)
+    vr_hint.setPosition([0, -0.425, -0.025])
+    vr_hint.fontSize(0.024)
+    vr_hint.color([0.65, 0.72, 0.82])
+    vr_hint.alignment(viz.ALIGN_CENTER_CENTER)
+    vr_hint.disable(viz.LIGHTING)
+
+    # Promien laserowy i kropka trafienia
+    vr_ray_pivot = viz.addGroup()
+    vr_ray_pivot.visible(viz.OFF)
+    vr_ray_beam = vizshape.addBox(size=[0.006, 0.006, 1.0], parent=vr_ray_pivot)
+    vr_ray_beam.color([0.55, 0.72, 0.9])
+    vr_ray_beam.alpha(0.75)
+    vr_ray_beam.disable(viz.LIGHTING)
+
+    vr_hit_dot = vizshape.addSphere(radius=0.016, parent=vr_panel_group)
+    vr_hit_dot.color([0.3, 0.9, 1.0])
+    vr_hit_dot.disable(viz.LIGHTING)
+    vr_hit_dot.visible(viz.OFF)
+
+    # Wykrycie dostepnych stalych OpenXR w zainstalowanym Vizardzie 8.3.1
+    _xr = display[1]
+    if _xr is not None:
+        print('Dostepne stale CONTROLLER_* w openxr:', [n for n in dir(_xr) if 'CONTROLLER' in n])
+        for _cand in ('CONTROLLER_GRIP_BUTTON', 'CONTROLLER_SQUEEZE_BUTTON',
+                      'CONTROLLER_MENU_BUTTON', 'CONTROLLER_THUMBSTICK_BUTTON'):
+            if hasattr(_xr, _cand):
+                vr_opt_toggle_btn = _cand
+                print('Opcjonalny przycisk pokazywania panelu VR:', _cand)
+                break
+
+    refresh_vr_panel_visuals()
+
+# Skrot dla prowadzacego: pokazuje/ukrywa i przywoluje panel przed twarza uczestnika
+vizact.onkeydown('p', toggle_vr_panel)
+
+
 # --- PETLA ANIMACJI TLUMU I NIEREGULARNYCH SWIATEL ---
 def update_concert():
     global next_strobe_time, strobe_is_on
+    if intro_visible and globals().get('started') is not None:
+        begin_experience(call_start=False)
+    update_vr_panel()
+
     now = time.monotonic()
     dt = min(viz.getFrameElapsed(), 0.1)
 
@@ -605,7 +1207,27 @@ def test_marker():
     if not closing:
         marker(3,'TEST')
 
+last_warned_mark = None
+
+def get_remaining_seconds():
+    return max(0.0, SESSION_SECONDS - (time.monotonic() - FILE_OPENED_AT))
+
+def trigger_timeout():
+    global closing
+    if closing:
+        return
+    print('Limit 5 minut od otwarcia pliku - koncze doswiadczenie.')
+    end()  # wysle marker 2 (END), tylko jesli sesja byla juz uruchomiona
+    if 'intro_visible' in globals() and globals()['intro_visible']:
+        set_intro_visible(False)
+    if 'music_audio' in globals() and music_audio:
+        music_audio.stop()
+    if 'crowd_audio' in globals() and crowd_audio:
+        crowd_audio.stop()
+    closing = True
+
 def update():
+    global last_warned_mark
     ttl_tick()
     if closing:
         if marker_failed or (ttl_state == 'IDLE' and not ttl_queue):
@@ -613,14 +1235,23 @@ def update():
         return
     look()
     buttons.update()
-    if started is not None and time.monotonic() - started >= SESSION_SECONDS:
-        end()
+
+    remaining = get_remaining_seconds()
+    for threshold in (60, 10):
+        if remaining <= threshold and (last_warned_mark is None or threshold < last_warned_mark):
+            last_warned_mark = threshold
+            print(f'Pozostalo {threshold} s do konca limitu 5 minut.')
+
+    if remaining <= 0.0:
+        trigger_timeout()
+
 
 buttons = ControllerButtons(display, [
-    ('CONTROLLER_A_BUTTON',start),
-    ('CONTROLLER_TRIGGER_BUTTON',test_marker),
-    ('CONTROLLER_B_BUTTON',end),
+    ('CONTROLLER_A_BUTTON', start),
+    ('CONTROLLER_TRIGGER_BUTTON', on_vr_trigger),
+    ('CONTROLLER_B_BUTTON', end),
 ])
+
 vizact.onkeydown(viz.KEY_RETURN,start)
 vizact.onkeydown(' ',test_marker)
 vizact.onkeydown('e',end)
