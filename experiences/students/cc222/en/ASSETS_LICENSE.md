@@ -2,4 +2,4 @@
 
 # Asset register
 
-The project contains no external assets. All scene geometry and all paintings (abstract compositions of rectangles, circles and colour fields) are generated procedurally in `main.py`. No models, textures, images or sound are included.
+The project contains no external assets. All geometry (terrain, vegetation, cities, villages, bridges, islands, clouds, sky, glider) is generated procedurally in `main.py`. No models, textures, images or sound are included.

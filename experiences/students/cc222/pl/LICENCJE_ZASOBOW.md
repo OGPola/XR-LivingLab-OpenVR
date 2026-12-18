@@ -2,4 +2,4 @@
 
 # Rejestr zasobów
 
-Projekt nie zawiera zasobów zewnętrznych. Cała geometria sceny i wszystkie obrazy (abstrakcyjne kompozycje z prostokątów, kół i pól barwnych) są generowane proceduralnie w `main.py`. Nie dołączono modeli, tekstur, zdjęć ani dźwięku.
+Projekt nie zawiera zasobów zewnętrznych. Cała geometria (teren, roślinność, miasta, wsie, mosty, wyspy, chmury, niebo, szybowiec) jest generowana proceduralnie w `main.py`. Nie dołączono modeli, tekstur, zdjęć ani dźwięku.
