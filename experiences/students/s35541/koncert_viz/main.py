@@ -138,6 +138,48 @@ ambient_light.color([0.6, 0.65, 0.8])
 scena = vizfx.addChild('Modele/scena.osgb')
 scena.setPosition([0, 0, 0])
 
+singer = viz.addAvatar('vcc_female.cfg')
+singer.setPosition([-0.57, 0.87, 6.0])
+singer.setEuler([180, 0, 0])
+singer.setScale([1.0, 1.0, 1.0])
+DANCE_STATE = 5
+singer.state(DANCE_STATE)
+singer.speed(1.0)
+
+def enable_singer_animation(model, target_name='dance', speed=1.0):
+    """Wlacza zapetlona animacje w modelu OSGB (domyslnie szuka 'dance')."""
+    if not hasattr(model, 'getAnimationNames'):
+        print('Model singer nie udostepnia getAnimationNames() - jesli to avatar .cfg, uzyj viz.addAvatar().')
+        return None
+
+    anims = model.getAnimationNames()
+    print('Dostepne animacje singer:', anims)
+
+    if not anims:
+        print('Uwaga: singer.osgb nie ma wbudowanych animacji (pusta lista getAnimationNames).')
+        return None
+
+    target_low = target_name.lower()
+    # 1. Dokladna nazwa, 2. zawierajaca 'dance', 3. zawierajaca 'danc' (np. 'dancing')
+    chosen = next((a for a in anims if a.lower() == target_low), None)
+    if chosen is None:
+        chosen = next((a for a in anims if target_low in a.lower()), None)
+    if chosen is None and target_low == 'dance':
+        chosen = next((a for a in anims if 'danc' in a.lower()), None)
+
+    if chosen is None:
+        chosen = anims[0]
+        print(f"Nie znaleziono animacji '{target_name}', uruchamiam pierwsza dostepna: '{chosen}'")
+    else:
+        print(f"Uruchamiam animacje singer: '{chosen}'")
+
+    model.setAnimation(chosen)
+    model.setAnimationLoopMode(viz.LOOP)
+    model.setAnimationSpeed(speed)
+    model.setAnimationState(viz.PLAY)
+    return chosen
+
+singer_anim = enable_singer_animation(singer, target_name='dance', speed=1.0)
 # --- POMOCNICZE LADOWANIE AUDIO ---
 def load_loop_audio(filename, volume=1.0):
     try:
